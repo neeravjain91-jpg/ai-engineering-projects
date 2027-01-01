@@ -3,156 +3,318 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Hybrid RAG Playground</title>
+  <title>Hybrid RAG · Retrieval & Evaluation Studio</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
-    :root { --bg:#0b0f17; --card:#111827; --border:#1f2937; --text:#e5e7eb; --muted:#9ca3af; --accent:#2dd4bf; --blue:#60a5fa; --amber:#fbbf24; }
+    :root { --bg:#070a10; --panel:#0d131d; --border:#1f2a3c; --text:#eef2f7; --muted:#8fa0b5; --accent:#2dd4bf; --blue:#60a5fa; --amber:#fbbf24; --green:#34d399; --red:#f87171; }
     * { box-sizing:border-box; }
-    body { margin:0; font-family:Inter,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
-    .wrap { max-width:1080px; margin:0 auto; padding:28px 20px 60px; }
-    .badge { display:inline-block; font-size:11px; padding:3px 9px; border-radius:999px; background:#115e59; color:#99f6e4; margin-bottom:10px; font-weight:600; }
-    h1 { margin:0 0 6px; font-size:28px; }
-    .sub { color:var(--muted); margin:0 0 22px; font-size:14px; }
-    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; margin-bottom:16px; }
-    label { display:block; font-size:12px; color:var(--muted); margin-bottom:6px; font-weight:600; }
-    input, select, textarea { width:100%; background:#070b12; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:9px 11px; font-size:13px; font-family:inherit; }
-    textarea { font-family:ui-monospace,Consolas,monospace; min-height:150px; }
-    .row { display:grid; grid-template-columns:3fr 1fr 1fr 1fr auto; gap:10px; align-items:end; }
-    @media (max-width:780px) { .row { grid-template-columns:1fr 1fr; } }
-    button { background:var(--accent); color:#042f2e; border:0; border-radius:8px; padding:10px 16px; font-weight:700; cursor:pointer; font-size:13px; }
-    button.sec { background:#1f2937; color:var(--text); }
-    .cols { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:12px; }
-    @media (max-width:860px) { .cols { grid-template-columns:1fr; } }
-    .col-box { background:#070b12; border:1px solid var(--border); border-radius:10px; padding:12px; }
-    .hit { border-top:1px solid var(--border); padding:8px 0; font-size:12.5px; }
+    body { margin:0; font-family:'Inter',system-ui,sans-serif; color:var(--text); background:radial-gradient(ellipse 80% 50% at 50% -15%, rgba(45,212,191,.10), transparent), var(--bg); min-height:100vh; }
+    code, pre, .mono { font-family:'JetBrains Mono',ui-monospace,Consolas,monospace; }
+    .topbar { border-bottom:1px solid var(--border); background:rgba(7,10,16,.86); backdrop-filter:blur(12px); position:sticky; top:0; z-index:20; }
+    .topbar-in { max-width:1280px; margin:0 auto; padding:14px 22px; display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .logo { width:34px; height:34px; border-radius:10px; background:linear-gradient(135deg,#2dd4bf,#38bdf8); display:grid; place-items:center; color:#042f2e; font-weight:800; }
+    .brand h1 { margin:0; font-size:16px; }
+    .brand span { font-size:12px; color:var(--muted); }
+    .tabs { display:flex; gap:6px; background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:4px; }
+    .tab { background:transparent; color:var(--muted); border:0; border-radius:7px; padding:7px 14px; font-size:12.5px; font-weight:600; cursor:pointer; }
+    .tab.active { background:rgba(45,212,191,.16); color:var(--text); border:1px solid rgba(45,212,191,.4); }
+    .wrap { max-width:1280px; margin:0 auto; padding:22px 22px 64px; }
+    .layout { display:grid; grid-template-columns:310px 1fr; gap:16px; }
+    @media (max-width:960px) { .layout { grid-template-columns:1fr; } }
+    .card { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:18px; margin-bottom:14px; }
+    .card h2 { margin:0 0 12px; font-size:13.5px; display:flex; align-items:center; justify-content:space-between; }
+    label { display:flex; justify-content:space-between; font-size:11.5px; color:var(--muted); font-weight:600; margin:11px 0 5px; }
+    input[type="text"], input[type="number"], select, textarea { width:100%; background:#080c14; border:1px solid var(--border); color:var(--text); border-radius:8px; padding:9px 11px; font-size:13px; }
+    textarea { font-family:'JetBrains Mono',monospace; font-size:12px; min-height:220px; }
+    input[type="range"] { width:100%; accent-color:var(--accent); }
+    .btn { background:linear-gradient(135deg,#2dd4bf,#38bdf8); color:#042f2e; border:0; border-radius:9px; padding:10px 16px; font-weight:700; cursor:pointer; font-size:13px; }
+    .btn-ghost { background:#111927; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:7px 12px; font-size:12px; font-weight:600; cursor:pointer; }
+    .cols3 { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+    @media (max-width:900px) { .cols3 { grid-template-columns:1fr; } }
+    .rank-col { background:#080c14; border:1px solid var(--border); border-radius:12px; padding:12px; }
+    .hit { border-top:1px solid var(--border); padding:10px 0; font-size:12.5px; }
     .hit:first-of-type { border-top:0; }
-    .id { font-family:ui-monospace,monospace; font-weight:700; color:var(--accent); }
-    pre { margin:6px 0 0; background:#070b12; border:1px solid var(--border); border-radius:10px; padding:12px; white-space:pre-wrap; font-family:ui-monospace,Consolas,monospace; font-size:12px; }
-    table { width:100%; border-collapse:collapse; margin-top:10px; font-size:13px; }
-    th, td { text-align:left; border-bottom:1px solid var(--border); padding:8px 10px; }
-    .err { color:#f87171; font-size:13px; margin-top:8px; }
+    .id { color:var(--accent); font-weight:700; font-family:'JetBrains Mono',monospace; }
+    .delta { font-size:10.5px; padding:1px 6px; border-radius:999px; font-weight:700; margin-left:4px; }
+    .d-up { background:rgba(52,211,153,.16); color:var(--green); }
+    .d-eq { background:rgba(143,160,181,.12); color:var(--muted); }
+    mark { background:rgba(45,212,191,.28); color:#ccfbf1; border-radius:3px; padding:0 2px; }
+    .attr { display:flex; gap:5px; flex-wrap:wrap; margin-top:6px; }
+    .chip { font-size:10.5px; padding:2px 7px; border-radius:999px; background:#111c2d; border:1px solid var(--border); color:#99f6e4; font-family:'JetBrains Mono',monospace; }
+    .synth { background:linear-gradient(135deg,rgba(45,212,191,.09),rgba(56,189,248,.07)); border:1px solid rgba(45,212,191,.3); border-radius:12px; padding:14px; font-size:13.5px; line-height:1.65; }
+    pre { margin:0; background:#070b12; border:1px solid var(--border); border-radius:10px; padding:12px; white-space:pre-wrap; font-size:12px; max-height:260px; overflow:auto; }
+    table { width:100%; border-collapse:collapse; font-size:12.5px; }
+    th, td { text-align:left; border-bottom:1px solid var(--border); padding:9px; vertical-align:top; }
+    .pill { font-size:11px; padding:2px 8px; border-radius:999px; border:1px solid var(--border); color:var(--muted); }
+    .hidden { display:none!important; }
+    .ok { color:var(--green); font-weight:700; }
+    .bad { color:var(--red); font-weight:700; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin-bottom:14px; }
+    .kpi { background:#080c14; border:1px solid var(--border); border-radius:10px; padding:12px; }
+    .kpi .k { font-size:11px; color:var(--muted); text-transform:uppercase; }
+    .kpi .v { font-size:20px; font-weight:800; margin-top:3px; }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <span class="badge">02 · Stdlib Only · Hybrid TF-IDF + BM25 + RRF</span>
-    <h1>Hybrid RAG From Scratch</h1>
-    <p class="sub">Overlapping word chunker, TF-IDF cosine + BM25 ranking fused with Reciprocal Rank Fusion (RRF), grounded citation prompt builder, and Recall@K / MRR benchmark.</p>
-
-    <div class="card">
-      <div class="row">
+  <header class="topbar">
+    <div class="topbar-in">
+      <div class="brand">
+        <div class="logo">R</div>
         <div>
-          <label for="query">Search Query</label>
-          <input id="query" type="text" placeholder="Ask a question..." />
+          <h1>Hybrid RAG Evaluation Studio</h1>
+          <span>TF-IDF Cosine + Okapi BM25 + Reciprocal Rank Fusion · Zero API Keys</span>
         </div>
-        <div>
-          <label for="mode">Mode</label>
+      </div>
+      <div class="tabs">
+        <button class="tab active" onclick="switchTab('retrieve')">Retrieval Inspector</button>
+        <button class="tab" onclick="switchTab('bench')">Eval Benchmark</button>
+        <button class="tab" onclick="switchTab('corpus')">Corpus & Chunks</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- TAB 1: RETRIEVAL INSPECTOR -->
+    <section id="tab-retrieve">
+      <div class="layout">
+        <aside class="card">
+          <h2>Fusion & Chunk Controls</h2>
+          <label style="margin-top:4px">Query Mode</label>
           <select id="mode">
-            <option value="hybrid">Hybrid (RRF)</option>
-            <option value="bm25">BM25 only</option>
-            <option value="tfidf">TF-IDF only</option>
+            <option value="hybrid">Hybrid (RRF Fusion)</option>
+            <option value="bm25">BM25 Only</option>
+            <option value="tfidf">TF-IDF Cosine Only</option>
           </select>
-        </div>
+          <label>Top K Results <span id="topKVal" class="mono">3</span></label>
+          <input id="topK" type="range" min="1" max="6" value="3" />
+          <label>RRF Smoothing (k) <span id="rrfVal" class="mono">60</span></label>
+          <input id="rrfK" type="range" min="1" max="120" value="60" />
+          <label>BM25 k1 (TF saturation) <span id="k1Val" class="mono">1.50</span></label>
+          <input id="k1" type="range" min="0.2" max="3.0" step="0.1" value="1.5" />
+          <label>BM25 b (length norm) <span id="bVal" class="mono">0.75</span></label>
+          <input id="b" type="range" min="0.0" max="1.0" step="0.05" value="0.75" />
+          <label>Chunk Size (words) <span id="csVal" class="mono">32</span></label>
+          <input id="chunkSize" type="range" min="12" max="100" step="2" value="32" />
+          <label>Chunk Overlap <span id="ovVal" class="mono">8</span></label>
+          <input id="overlap" type="range" min="0" max="24" step="2" value="8" />
+          <div style="margin-top:12px">
+            <span class="pill" id="chunkStat">0 chunks indexed</span>
+          </div>
+        </aside>
+
         <div>
-          <label for="chunkSize">Chunk size</label>
-          <input id="chunkSize" type="number" min="5" max="300" value="30" />
+          <div class="card">
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+              <input id="query" type="text" style="flex:1;min-width:240px" placeholder="Ask anything across the corpus..." />
+              <button class="btn" id="runBtn">Run Hybrid Pipeline</button>
+            </div>
+            <div id="qTokens" class="attr" style="margin-top:10px"></div>
+            <div id="err" style="color:var(--red);font-size:12px;margin-top:6px"></div>
+          </div>
+
+          <div class="card">
+            <h2>Extractive Grounded Synthesis <span class="pill" id="covPill">Coverage: —</span></h2>
+            <div class="synth" id="synthOut">Run retrieval to synthesize a cited answer with inline [chunk_id] verification.</div>
+          </div>
+
+          <div class="card">
+            <h2>Side-by-Side Ranking Comparison & Term Attribution</h2>
+            <div class="cols3" id="comparison"></div>
+          </div>
+
+          <div class="card">
+            <h2>Grounded Prompt Builder <button class="btn-ghost" onclick="copyPrompt()">Copy Prompt</button></h2>
+            <pre id="promptOut"></pre>
+          </div>
         </div>
-        <div>
-          <label for="topK">Top K</label>
-          <input id="topK" type="number" min="1" max="10" value="2" />
+      </div>
+    </section>
+
+    <!-- TAB 2: EVAL BENCHMARK -->
+    <section id="tab-bench" class="hidden">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+          <div>
+            <h2 style="margin:0">Information Retrieval Benchmark (Recall@K · MRR · NDCG@K · Hit Rate)</h2>
+            <span style="font-size:12px;color:var(--muted)">Evaluates your current chunking & BM25/RRF parameters against ground-truth queries.</span>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <label style="margin:0">K=</label>
+            <input id="benchK" type="number" min="1" max="5" value="2" style="width:62px;padding:6px 8px" />
+            <button class="btn" id="benchBtn">Run Benchmark</button>
+          </div>
         </div>
-        <button id="runBtn">Retrieve</button>
       </div>
-      <div id="err" class="err"></div>
-
-      <div class="cols" id="comparison"></div>
-
-      <div style="margin-top:14px">
-        <label>Grounded Citation Prompt</label>
-        <pre id="promptOut">Run retrieval to build a grounded prompt...</pre>
+      <div class="kpis" id="benchKpis"></div>
+      <div class="card">
+        <h2>Metric Comparison Chart</h2>
+        <svg id="benchChart" viewBox="0 0 760 220"></svg>
       </div>
-    </div>
-
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-        <label style="margin:0">Corpus Documents (JSON array of <code>{source, text}</code>)</label>
-        <button id="benchBtn" class="sec">Run Recall@2 & MRR Benchmark</button>
+      <div class="card">
+        <h2>Per-Query Diagnostics</h2>
+        <table id="benchTable"></table>
       </div>
-      <textarea id="docsJson" style="margin-top:8px"></textarea>
-      <div id="benchOut"></div>
-    </div>
-  </div>
+    </section>
+
+    <!-- TAB 3: CORPUS & CHUNKS -->
+    <section id="tab-corpus" class="hidden">
+      <div class="card">
+        <h2>Corpus Documents (JSON) <span style="display:flex;gap:8px"><input type="file" id="fileUp" accept=".txt,.md" style="font-size:11px;width:auto" /><button class="btn-ghost" onclick="applyCorpus()">Re-index Corpus</button></span></h2>
+        <textarea id="docsJson"></textarea>
+      </div>
+      <div class="card">
+        <h2>Benchmark Queries (JSON)</h2>
+        <textarea id="benchJson" style="min-height:140px"></textarea>
+      </div>
+      <div class="card">
+        <h2>Indexed Chunk Inspector</h2>
+        <div id="chunkList" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px"></div>
+      </div>
+    </section>
+  </main>
 
   <script>
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    let defaultBench = [];
+    let lastPrompt = '';
 
-    async function init() {
-      const data = await (await fetch('/api/defaults')).json();
-      $('query').value = data.default_query;
-      $('docsJson').value = JSON.stringify(data.documents, null, 2);
-      defaultBench = data.benchmark_queries;
-      await runRetrieve();
+    function switchTab(id) {
+      ['retrieve','bench','corpus'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== id));
+      document.querySelectorAll('.tab').forEach((el, i) => el.classList.toggle('active', ['retrieve','bench','corpus'][i] === id));
+      if (id === 'bench') runBench();
     }
 
-    function parseDocs() {
-      return JSON.parse($('docsJson').value);
+    [['topK','topKVal',0],['rrfK','rrfVal',0],['k1','k1Val',2],['b','bVal',2],['chunkSize','csVal',0],['overlap','ovVal',0]].forEach(([id,lbl,d]) => {
+      $(id).oninput = e => $(lbl).textContent = d ? Number(e.target.value).toFixed(d) : e.target.value;
+    });
+
+    function highlightText(text, terms) {
+      let out = esc(text);
+      const uniq = [...new Set(terms.filter(t => t.length >= 2))].sort((a,b)=>b.length-a.length);
+      if (!uniq.length) return out;
+      const re = new RegExp(`\\b(${uniq.map(t => t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')})\\b`, 'gi');
+      return out.replace(re, '<mark>$1</mark>');
     }
+
+    function getDocs() { return JSON.parse($('docsJson').value); }
+    function getBench() { return JSON.parse($('benchJson').value); }
 
     async function runRetrieve() {
       $('err').textContent = '';
       try {
+        const cs = Number($('chunkSize').value);
+        const ov = Math.min(Number($('overlap').value), cs - 1);
         const res = await fetch('/api/retrieve', {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
+          method:'POST', headers:{'Content-Type':'application/json'},
           body: JSON.stringify({
-            documents: parseDocs(),
+            documents: getDocs(),
             query: $('query').value,
             mode: $('mode').value,
-            chunk_size: Number($('chunkSize').value),
-            overlap: Math.min(6, Number($('chunkSize').value) - 1),
             top_k: Number($('topK').value),
+            rrf_k: Number($('rrfK').value),
+            bm25_k1: Number($('k1').value),
+            bm25_b: Number($('b').value),
+            chunk_size: cs,
+            overlap: ov,
           }),
         });
         if (!res.ok) throw new Error((await res.json()).detail || 'Retrieve failed');
         const data = await res.json();
-        $('comparison').innerHTML = ['tfidf', 'bm25', 'hybrid'].map(m => {
-          const hits = data.comparison[m].map(h =>
-            `<div class="hit"><span class="id">[${esc(h.chunk_id)}]</span> <span style="color:#9ca3af">score=${h.score.toFixed(4)}</span><div>${esc(h.text)}</div></div>`
-          ).join('') || '<div class="hit" style="color:#9ca3af">No matching chunks</div>';
-          return `<div class="col-box"><label>${m.toUpperCase()} Ranking</label>${hits}</div>`;
-        }).join('');
+        $('chunkStat').textContent = `${data.chunk_count} chunks indexed`;
+        $('qTokens').innerHTML = `<span class="pill">Tokens:</span>` + data.query_tokens.map(t => `<span class="chip">${esc(t)}</span>`).join('');
+        $('covPill').textContent = `Lexical coverage: ${(data.synthesis.lexical_coverage * 100).toFixed(0)}%`;
+        $('synthOut').innerHTML = highlightText(data.synthesis.answer, data.query_tokens);
+        lastPrompt = data.grounded_prompt;
         $('promptOut').textContent = data.grounded_prompt;
-      } catch (e) {
-        $('err').textContent = e.message;
-      }
+
+        $('comparison').innerHTML = ['tfidf','bm25','hybrid'].map(m => {
+          const hits = data.comparison[m].map(h => {
+            const attrs = h.attribution.slice(0,4).map(a => `<span class="chip">${esc(a.term)} +${a.bm25_contrib}</span>`).join('');
+            const shift = (m === 'hybrid' && h.tfidf_rank && h.bm25_rank)
+              ? `<span class="delta ${h.rank < Math.min(h.tfidf_rank,h.bm25_rank)?'d-up':'d-eq'}">T#${h.tfidf_rank}·B#${h.bm25_rank}</span>` : '';
+            return `<div class="hit"><div style="display:flex;justify-content:space-between;align-items:center"><span>#${h.rank} <span class="id">[${esc(h.chunk_id)}]</span>${shift}</span><span class="mono" style="color:var(--muted);font-size:11px">${h.score.toFixed(4)}</span></div><div style="margin-top:4px;color:#cbd5e1">${highlightText(h.text, data.query_tokens)}</div><div class="attr">${attrs}</div></div>`;
+          }).join('') || '<div class="hit" style="color:var(--muted)">No hits</div>';
+          return `<div class="rank-col"><div style="font-size:11.5px;font-weight:700;text-transform:uppercase;color:${m==='hybrid'?'var(--accent)':'var(--muted)'};margin-bottom:6px">${m === 'hybrid' ? 'Hybrid (RRF)' : m.toUpperCase()}</div>${hits}</div>`;
+        }).join('');
+
+        $('chunkList').innerHTML = data.chunks_preview.map(c =>
+          `<div class="rank-col"><div style="display:flex;justify-content:space-between"><span class="id">[${esc(c.chunk_id)}]</span><span class="pill">${c.words}w</span></div><div style="font-size:12px;color:#cbd5e1;margin-top:6px">${esc(c.text)}</div></div>`
+        ).join('');
+      } catch (e) { $('err').textContent = e.message; }
+    }
+
+    function drawBenchChart(metrics) {
+      const keys = ['recall_at_k','mrr','ndcg_at_k','hit_rate'];
+      const labels = ['Recall@K','MRR','NDCG@K','Hit Rate'];
+      const modes = [['tfidf','#60a5fa'],['bm25','#fbbf24'],['hybrid','#2dd4bf']];
+      const W=760, H=220, pL=48, pR=20, pT=22, pB=34;
+      const gW = (W - pL - pR) / keys.length;
+      let svg = `<line x1="${pL}" y1="${pT}" x2="${pL}" y2="${H-pB}" stroke="#243147"/><line x1="${pL}" y1="${H-pB}" x2="${W-pR}" y2="${H-pB}" stroke="#243147"/>`;
+      [0,0.5,1].forEach(v => {
+        const y = H-pB - v*(H-pT-pB);
+        svg += `<line x1="${pL}" y1="${y}" x2="${W-pR}" y2="${y}" stroke="#172133" stroke-dasharray="3,4"/><text x="12" y="${y+4}" fill="#8fa0b5" font-size="10">${v.toFixed(1)}</text>`;
+      });
+      keys.forEach((k, gi) => {
+        const x0 = pL + gi * gW + 24;
+        modes.forEach(([m, col], mi) => {
+          const val = metrics[m][k];
+          const bh = val * (H - pT - pB);
+          const x = x0 + mi * 34;
+          const y = H - pB - bh;
+          svg += `<rect x="${x}" y="${y}" width="26" height="${bh}" rx="4" fill="${col}" opacity=".9"/><text x="${x+13}" y="${y-5}" text-anchor="middle" fill="#e2e8f0" font-size="10">${val.toFixed(2)}</text>`;
+        });
+        svg += `<text x="${x0+46}" y="${H-12}" text-anchor="middle" fill="#cbd5e1" font-size="11.5" font-weight="600">${labels[gi]}</text>`;
+      });
+      svg += `<text x="${W-230}" y="14" fill="#60a5fa" font-size="11">■ TF-IDF</text><text x="${W-160}" y="14" fill="#fbbf24" font-size="11">■ BM25</text><text x="${W-95}" y="14" fill="#2dd4bf" font-size="11">■ Hybrid</text>`;
+      $('benchChart').innerHTML = svg;
     }
 
     async function runBench() {
-      $('err').textContent = '';
-      try {
-        const res = await fetch('/api/benchmark', {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({
-            documents: parseDocs(),
-            queries: defaultBench,
-            chunk_size: Number($('chunkSize').value),
-            overlap: Math.min(6, Number($('chunkSize').value) - 1),
-            k: 2,
-          }),
-        });
-        if (!res.ok) throw new Error((await res.json()).detail || 'Benchmark failed');
-        const data = await res.json();
-        $('benchOut').innerHTML = `<table><thead><tr><th>Mode</th><th>Recall@${data.k}</th><th>MRR</th><th>Chunks Indexed</th></tr></thead><tbody>` +
-          ['tfidf', 'bm25', 'hybrid'].map(m =>
-            `<tr><td><strong>${m.toUpperCase()}</strong></td><td>${data.metrics[m].recall_at_k.toFixed(2)}</td><td>${data.metrics[m].mrr.toFixed(2)}</td><td>${data.chunk_count}</td></tr>`
-          ).join('') + '</tbody></table>';
-      } catch (e) {
-        $('err').textContent = e.message;
-      }
+      const cs = Number($('chunkSize').value);
+      const ov = Math.min(Number($('overlap').value), cs - 1);
+      const data = await (await fetch('/api/benchmark', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({
+          documents: getDocs(), queries: getBench(),
+          chunk_size: cs, overlap: ov,
+          rrf_k: Number($('rrfK').value), bm25_k1: Number($('k1').value), bm25_b: Number($('b').value),
+          k: Number($('benchK').value),
+        }),
+      })).json();
+      const h = data.metrics.hybrid;
+      $('benchKpis').innerHTML = [
+        [`Hybrid Recall@${data.k}`, (h.recall_at_k*100).toFixed(1)+'%'],
+        ['Hybrid MRR', h.mrr.toFixed(3)],
+        [`Hybrid NDCG@${data.k}`, h.ndcg_at_k.toFixed(3)],
+        ['Hybrid Hit Rate', (h.hit_rate*100).toFixed(1)+'%'],
+        ['Chunks Indexed', data.chunk_count],
+      ].map(([k,v]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+      drawBenchChart(data.metrics);
+      $('benchTable').innerHTML = `<thead><tr><th>Query</th><th>Relevant</th><th>TF-IDF</th><th>BM25</th><th>Hybrid (RRF)</th></tr></thead><tbody>` +
+        data.per_query.map(r => `<tr><td>${esc(r.query)}</td><td class="mono">${esc(r.relevant_ids.join(', '))}</td>` +
+          ['tfidf','bm25','hybrid'].map(m => `<td><span class="${r[m].hit?'ok':'bad'}">${r[m].hit?'HIT':'MISS'}</span> <span class="mono" style="font-size:11px;color:var(--muted)">NDCG=${r[m].ndcg}</span><div class="mono" style="font-size:11px">${esc(r[m].top_ids.join(', '))}</div></td>`).join('') + `</tr>`).join('') + `</tbody>`;
     }
 
+    $('fileUp').onchange = async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      const text = await f.text();
+      const docs = getDocs();
+      docs.push({ source: f.name.replace(/\.(md|txt)$/i,''), text });
+      $('docsJson').value = JSON.stringify(docs, null, 2);
+      await runRetrieve();
+    };
+
+    window.applyCorpus = () => { runRetrieve(); switchTab('retrieve'); };
+    window.copyPrompt = () => navigator.clipboard?.writeText(lastPrompt);
+
+    async function init() {
+      const d = await (await fetch('/api/defaults')).json();
+      $('query').value = d.default_query;
+      $('docsJson').value = JSON.stringify(d.documents, null, 2);
+      $('benchJson').value = JSON.stringify(d.benchmark_queries, null, 2);
+      await runRetrieve();
+    }
     $('runBtn').onclick = runRetrieve;
     $('benchBtn').onclick = runBench;
     init();

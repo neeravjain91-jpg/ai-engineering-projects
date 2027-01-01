@@ -3,99 +3,240 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Agent Workflows Playground</title>
+  <title>Agent Orchestration Studio · DAG Visualizer</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
-    :root { --bg:#0b0f17; --card:#111827; --border:#1f2937; --text:#e5e7eb; --muted:#9ca3af; --accent:#a78bfa; --green:#34d399; }
+    :root { --bg:#070a10; --panel:#0d131d; --border:#1f2a3c; --text:#eef2f7; --muted:#8fa0b5; --accent:#a78bfa; --cyan:#38bdf8; --green:#34d399; --amber:#fbbf24; --red:#f87171; }
     * { box-sizing:border-box; }
-    body { margin:0; font-family:Inter,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
-    .wrap { max-width:1040px; margin:0 auto; padding:28px 20px 60px; }
-    .badge { display:inline-block; font-size:11px; padding:3px 9px; border-radius:999px; background:#3b0764; color:#d8b4fe; margin-bottom:10px; font-weight:600; }
-    h1 { margin:0 0 6px; font-size:28px; }
-    .sub { color:var(--muted); margin:0 0 22px; font-size:14px; }
-    .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; margin-bottom:18px; }
-    .pcard { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px 14px; cursor:pointer; text-align:left; color:var(--text); }
-    .pcard.active { border-color:var(--accent); background:#17132a; }
-    .pcard h3 { margin:0 0 4px; font-size:14px; }
-    .pcard p { margin:0; font-size:12px; color:var(--muted); }
-    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; margin-bottom:16px; }
-    label { display:block; font-size:12px; color:var(--muted); margin-bottom:6px; font-weight:600; }
-    input[type="text"], input[type="number"] { width:100%; background:#070b12; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:10px 12px; font-size:14px; }
-    button.run { background:var(--accent); color:#1e1b4b; border:0; border-radius:8px; padding:10px 18px; font-weight:700; cursor:pointer; font-size:14px; }
-    pre { margin:8px 0 0; background:#070b12; border:1px solid var(--border); border-radius:10px; padding:12px; white-space:pre-wrap; font-family:ui-monospace,Consolas,monospace; font-size:12.5px; }
-    .step { background:#070b12; border:1px solid var(--border); border-left:3px solid var(--accent); border-radius:8px; padding:10px 12px; margin-top:8px; font-size:12.5px; font-family:ui-monospace,monospace; }
+    body { margin:0; font-family:'Inter',system-ui,sans-serif; color:var(--text); background:radial-gradient(ellipse 80% 50% at 50% -15%, rgba(167,139,250,.12), transparent), var(--bg); min-height:100vh; }
+    code, pre, .mono { font-family:'JetBrains Mono',ui-monospace,Consolas,monospace; }
+    .topbar { border-bottom:1px solid var(--border); background:rgba(7,10,16,.86); backdrop-filter:blur(12px); position:sticky; top:0; z-index:20; }
+    .topbar-in { max-width:1280px; margin:0 auto; padding:14px 22px; display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .logo { width:34px; height:34px; border-radius:10px; background:linear-gradient(135deg,#a78bfa,#38bdf8); display:grid; place-items:center; color:#1e1b4b; font-weight:800; }
+    .brand h1 { margin:0; font-size:16px; }
+    .brand span { font-size:12px; color:var(--muted); }
+    .tabs { display:flex; gap:6px; background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:4px; }
+    .tab { background:transparent; color:var(--muted); border:0; border-radius:7px; padding:7px 14px; font-size:12.5px; font-weight:600; cursor:pointer; }
+    .tab.active { background:rgba(167,139,250,.18); color:var(--text); border:1px solid rgba(167,139,250,.4); }
+    .wrap { max-width:1280px; margin:0 auto; padding:22px 22px 64px; }
+    .layout { display:grid; grid-template-columns:280px 1fr; gap:16px; }
+    @media (max-width:960px) { .layout { grid-template-columns:1fr; } }
+    .pitem { width:100%; text-align:left; background:var(--panel); border:1px solid var(--border); color:var(--text); border-radius:11px; padding:11px 13px; margin-bottom:8px; cursor:pointer; transition:border-color .15s; }
+    .pitem.active { border-color:var(--accent); background:#14122b; }
+    .pitem .cat { font-size:10px; text-transform:uppercase; letter-spacing:.06em; color:var(--accent); font-weight:700; }
+    .pitem h3 { margin:2px 0 3px; font-size:13.5px; }
+    .pitem p { margin:0; font-size:11.5px; color:var(--muted); line-height:1.4; }
+    .card { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:18px; margin-bottom:14px; }
+    .card h2 { margin:0 0 12px; font-size:13.5px; display:flex; align-items:center; justify-content:space-between; }
+    input[type="text"], input[type="number"] { width:100%; background:#080c14; border:1px solid var(--border); color:var(--text); border-radius:8px; padding:10px 12px; font-size:13.5px; }
+    .btn { background:linear-gradient(135deg,#a78bfa,#38bdf8); color:#0b1021; border:0; border-radius:9px; padding:10px 18px; font-weight:700; cursor:pointer; font-size:13px; }
+    .btn-ghost { background:#111927; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:6px 11px; font-size:11.5px; font-weight:600; cursor:pointer; }
+    .controls { display:flex; gap:14px; flex-wrap:wrap; align-items:center; margin-top:10px; font-size:12px; color:var(--muted); }
+    .controls label { display:flex; align-items:center; gap:5px; cursor:pointer; color:#cbd5e1; }
+    .dag-box { background:radial-gradient(circle at 1px 1px,#1a2334 1px,transparent 0) 0 0 / 20px 20px, #070b12; border:1px solid var(--border); border-radius:12px; padding:10px; }
+    pre { margin:0; background:#070b12; border:1px solid var(--border); border-radius:10px; padding:12px; white-space:pre-wrap; font-size:12.5px; }
+    .step-row { display:grid; grid-template-columns:36px 150px 80px 1fr; gap:10px; align-items:start; border-top:1px solid var(--border); padding:9px 4px; font-size:12px; }
+    .step-row:first-of-type { border-top:0; }
+    .step-row.hl { background:rgba(167,139,250,.1); border-radius:6px; }
+    .pill { font-size:10.5px; padding:2px 8px; border-radius:999px; border:1px solid var(--border); color:var(--muted); font-weight:600; }
+    .st-passed { color:var(--green); border-color:rgba(52,211,153,.4); }
+    .st-blocked { color:var(--red); border-color:rgba(248,113,113,.4); }
+    .st-revised { color:var(--amber); border-color:rgba(251,191,36,.4); }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th, td { text-align:left; border-bottom:1px solid var(--border); padding:10px; }
+    .hidden { display:none!important; }
+    .split2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    @media (max-width:860px) { .split2 { grid-template-columns:1fr; } }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <span class="badge">03 · Anthropic-Style Composable Patterns</span>
-    <h1>Agent Workflows Playground</h1>
-    <p class="sub">Interactive runner executing all 6 real Python workflow functions from <code>workflows.py</code> with zero API keys and structured step traces.</p>
-
-    <div class="cards" id="patterns"></div>
-
-    <div class="card">
-      <label for="input">Task Input</label>
-      <input id="input" type="text" />
-      <div style="display:flex;gap:14px;align-items:center;margin-top:12px;flex-wrap:wrap">
-        <label style="margin:0;display:flex;align-items:center;gap:6px;color:var(--text)"><input id="failGate" type="checkbox" /> Simulate gate failure (<code>prompt_chain</code>)</label>
-        <label style="margin:0;display:flex;align-items:center;gap:6px">Max steps: <input id="maxSteps" type="number" min="1" max="8" value="5" style="width:68px;padding:6px 8px" /></label>
-        <button id="runBtn" class="run">Run Workflow</button>
-        <span id="meta" style="color:var(--muted);font-size:12px"></span>
+  <header class="topbar">
+    <div class="topbar-in">
+      <div class="brand">
+        <div class="logo">A</div>
+        <div>
+          <h1>Agent Orchestration Studio</h1>
+          <span>6 Composable Patterns · Live DAG Execution & Fault Injection</span>
+        </div>
+      </div>
+      <div class="tabs">
+        <button class="tab active" onclick="switchTab('studio')">DAG Studio</button>
+        <button class="tab" onclick="switchTab('compare')">Pattern Benchmark</button>
+        <button class="tab" onclick="switchTab('code')">Python SDK</button>
       </div>
     </div>
+  </header>
 
-    <div class="card">
-      <label>Final Output</label>
-      <pre id="output">Select a pattern and click Run Workflow...</pre>
-      <label style="margin-top:16px">Execution Trace</label>
-      <div id="trace"></div>
-    </div>
-  </div>
+  <main class="wrap">
+    <section id="tab-studio">
+      <div class="layout">
+        <aside id="sidebar"></aside>
+        <div>
+          <div class="card">
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+              <input id="input" type="text" style="flex:1;min-width:240px" />
+              <button class="btn" id="runBtn">Execute Graph</button>
+            </div>
+            <div class="controls">
+              <label><input id="failGate" type="checkbox" /> Inject gate failure</label>
+              <label><input id="strictRubric" type="checkbox" /> Strict evaluator rubric</label>
+              <label><input id="injectTool" type="checkbox" /> Inject unknown tool error</label>
+              <label>Max steps <input id="maxSteps" type="number" min="1" max="8" value="5" style="width:56px;padding:4px 6px" /></label>
+              <label>Max iter <input id="maxIter" type="number" min="1" max="6" value="3" style="width:56px;padding:4px 6px" /></label>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>Execution Topology (DAG) <span style="display:flex;gap:6px;align-items:center"><span class="pill" id="runMeta">—</span><button class="btn-ghost" onclick="replay()">▶ Replay</button></span></h2>
+            <div class="dag-box"><svg id="dag" viewBox="0 0 820 236"></svg></div>
+          </div>
+
+          <div class="split2">
+            <div class="card">
+              <h2>Final Synthesized Output <button class="btn-ghost" onclick="exportTrace()">Export JSON</button></h2>
+              <pre id="output">Click Execute Graph to run...</pre>
+            </div>
+            <div class="card">
+              <h2>Execution Trace Waterfall</h2>
+              <div id="trace"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-compare" class="hidden">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <h2 style="margin:0">Cross-Pattern Telemetry Benchmark</h2>
+          <button class="btn" onclick="runCompare()">Benchmark All 6 Patterns</button>
+        </div>
+      </div>
+      <div class="card">
+        <table id="cmpTable"></table>
+      </div>
+    </section>
+
+    <section id="tab-code" class="hidden">
+      <div class="card">
+        <h2>Exact <code>workflows.py</code> Usage Snippet</h2>
+        <pre id="snippet"></pre>
+      </div>
+    </section>
+  </main>
 
   <script>
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    let patterns = [];
-    let selected = null;
+    let patterns = [], selected = null, lastRun = null, timer = null;
 
-    function renderPatterns() {
-      $('patterns').innerHTML = patterns.map(p =>
-        `<button class="pcard ${selected===p.id?'active':''}" onclick="selectPattern('${p.id}')"><h3>${p.name}</h3><p>${p.description}</p></button>`
+    const SNIPPETS = {
+      prompt_chain: `from workflows import prompt_chain\n\nresult = prompt_chain(\n    initial_input=task,\n    steps=[normalize, extract_keywords, format_brief],\n    gate=lambda idx, val: bool(val.strip()),\n)`,
+      route: `from workflows import route\n\nlabel, result = route(\n    user_input=task,\n    classifier=classify_intent,\n    routes={"security": sec, "performance": perf, "docs": docs, "general": gen},\n    default_route="general",\n)`,
+      parallelize: `from workflows import parallelize\n\nsummary = parallelize(\n    items=["benchmarks", "tests", "security", "deployment"],\n    worker=run_check,\n    aggregator=lambda outs: "\\n".join(outs),\n    max_workers=4,\n)`,
+      orchestrator_workers: `from workflows import orchestrator_workers\n\nreport = orchestrator_workers(\n    task=goal,\n    orchestrator=decompose_subtasks,\n    worker=execute_subtask,\n    synthesizer=synthesize_findings,\n)`,
+      evaluator_optimizer: `from workflows import evaluator_optimizer\n\nopt = evaluator_optimizer(\n    task=prompt,\n    generator=generate_draft,\n    evaluator=score_against_rubric,\n    max_iterations=3,\n)`,
+      tool_use_loop: `from workflows import AgentDecision, tool_use_loop\n\nanswer, trace = tool_use_loop(\n    task=task,\n    planner=next_decision,\n    tools={"list_projects": ..., "get_test_counts": ..., "recommend_deploy": ...},\n    max_steps=5,\n)`,
+    };
+
+    function switchTab(id) {
+      ['studio','compare','code'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== id));
+      document.querySelectorAll('.tab').forEach((el, i) => el.classList.toggle('active', ['studio','compare','code'][i] === id));
+      if (id === 'compare') runCompare();
+    }
+
+    function selectPattern(id) {
+      selected = id;
+      const p = patterns.find(x => x.id === id);
+      $('input').value = p.default_input;
+      $('snippet').textContent = SNIPPETS[id] || '';
+      $('sidebar').innerHTML = patterns.map(x => `<button class="pitem ${x.id===id?'active':''}" onclick="selectPattern('${x.id}')"><div class="cat">${esc(x.category)}</div><h3>${esc(x.name)}</h3><p>${esc(x.description)}</p></button>`).join('');
+      drawDag(p, {}, -1);
+    }
+
+    function drawDag(p, statusMap, activeNode) {
+      const nodeMap = Object.fromEntries(p.nodes.map(n => [n.id, n]));
+      let svg = `<defs><marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#475569"/></marker></defs>`;
+      p.edges.forEach(([a,b]) => {
+        const na = nodeMap[a], nb = nodeMap[b];
+        if (!na || !nb) return;
+        const lit = statusMap[a] && statusMap[b];
+        const col = lit ? '#a78bfa' : '#2c3a52';
+        svg += `<line x1="${na.x+106}" y1="${na.y+20}" x2="${nb.x}" y2="${nb.y+20}" stroke="${col}" stroke-width="${lit?2.4:1.4}" marker-end="url(#arr)"/>`;
+      });
+      p.nodes.forEach(n => {
+        const st = statusMap[n.id];
+        const stroke = n.id === activeNode ? '#38bdf8' : st === 'passed' ? '#34d399' : st === 'blocked' ? '#f87171' : st === 'revised' ? '#fbbf24' : '#2b3950';
+        const fill = st ? '#111a2c' : '#0b101a';
+        svg += `<g><rect x="${n.x}" y="${n.y}" width="106" height="40" rx="10" fill="${fill}" stroke="${stroke}" stroke-width="${st||n.id===activeNode?2.2:1.2}"/>` +
+               `<text x="${n.x+53}" y="${n.y+24}" text-anchor="middle" fill="${st?'#f1f5f9':'#94a3b8'}" font-size="11.5" font-weight="600">${esc(n.label)}</text></g>`;
+      });
+      $('dag').innerHTML = svg;
+    }
+
+    function renderTrace(trace, hlIdx = -1) {
+      $('trace').innerHTML = trace.map((t, i) =>
+        `<div class="step-row ${i===hlIdx?'hl':''}"><span class="mono" style="color:var(--muted)">#${t.seq}</span><strong class="mono">${esc(t.step)}</strong><span class="pill st-${esc(t.status)}">${esc(t.status)}</span><div><div style="color:#cbd5e1">${esc(t.output)}</div><div class="mono" style="font-size:10.5px;color:var(--muted);margin-top:2px">${t.t_ms} ms · ~${t.tokens_est} tok</div></div></div>`
       ).join('');
     }
 
-    window.selectPattern = (id) => {
-      selected = id;
-      const p = patterns.find(x => x.id === id);
-      if (p) $('input').value = p.default_input;
-      renderPatterns();
+    window.replay = () => {
+      if (!lastRun) return;
+      clearInterval(timer);
+      const p = patterns.find(x => x.id === lastRun.pattern);
+      const sm = { input: 'passed' };
+      let i = 0;
+      drawDag(p, sm, 'input');
+      timer = setInterval(() => {
+        if (i >= lastRun.trace.length) { clearInterval(timer); drawDag(p, sm, null); renderTrace(lastRun.trace, -1); return; }
+        const t = lastRun.trace[i];
+        sm[t.node_id] = t.status;
+        drawDag(p, sm, t.node_id);
+        renderTrace(lastRun.trace, i);
+        i++;
+      }, 360);
     };
 
     async function run() {
       const res = await fetch('/api/run', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
+        method:'POST', headers:{'Content-Type':'application/json'},
         body: JSON.stringify({
           pattern: selected,
           input_text: $('input').value,
-          max_iterations: 3,
+          max_iterations: Number($('maxIter').value),
           max_steps: Number($('maxSteps').value),
           fail_gate: $('failGate').checked,
+          strict_rubric: $('strictRubric').checked,
+          inject_unknown_tool: $('injectTool').checked,
         }),
       });
-      const data = await res.json();
-      $('output').textContent = data.result;
-      $('meta').textContent = `${data.elapsed_ms} ms · ${JSON.stringify(data.meta)}`;
-      $('trace').innerHTML = data.trace.map(t => `<div class="step">${esc(JSON.stringify(t, null, 2))}</div>`).join('');
+      lastRun = await res.json();
+      $('output').textContent = lastRun.result;
+      $('runMeta').textContent = `${lastRun.elapsed_ms} ms · ${lastRun.trace.length} steps · ~${lastRun.total_tokens_est} tok · ${lastRun.meta.status}`;
+      renderTrace(lastRun.trace, -1);
+      replay();
     }
+
+    async function runCompare() {
+      const data = await (await fetch('/api/compare', { method:'POST' })).json();
+      $('cmpTable').innerHTML = `<thead><tr><th>Pattern</th><th>Category</th><th>Trace Steps</th><th>Est. Tokens</th><th>Latency</th><th>Status</th></tr></thead><tbody>` +
+        data.comparisons.map(r => `<tr><td><strong>${esc(r.name)}</strong></td><td><span class="pill">${esc(r.category)}</span></td><td class="mono">${r.steps}</td><td class="mono">~${r.tokens_est}</td><td class="mono">${r.elapsed_ms} ms</td><td style="color:var(--green);font-weight:700">${esc(r.status)}</td></tr>`).join('') + `</tbody>`;
+    }
+
+    window.exportTrace = () => {
+      if (!lastRun) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(lastRun, null, 2)], {type:'application/json'}));
+      a.download = `workflow-${lastRun.pattern}.json`; a.click();
+    };
 
     async function init() {
       const data = await (await fetch('/api/patterns')).json();
       patterns = data.patterns;
-      selectPattern(patterns[0].id);
+      selectPattern('orchestrator_workers');
       await run();
     }
-
     $('runBtn').onclick = run;
     init();
   </script>

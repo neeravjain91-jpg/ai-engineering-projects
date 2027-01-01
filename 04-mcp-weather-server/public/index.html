@@ -3,101 +3,269 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>MCP Weather Server (HTTP + JSON-RPC 2.0)</title>
+  <title>MCP Weather Server · Protocol Workbench</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
-    :root { --bg:#0b0f17; --card:#111827; --border:#1f2937; --text:#e5e7eb; --muted:#9ca3af; --accent:#60a5fa; --green:#34d399; }
+    :root { --bg:#070a10; --panel:#0d131d; --border:#1f2a3c; --text:#eef2f7; --muted:#8fa0b5; --accent:#60a5fa; --cyan:#22d3ee; --green:#34d399; --amber:#fbbf24; --red:#f87171; }
     * { box-sizing:border-box; }
-    body { margin:0; font-family:Inter,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
-    .wrap { max-width:1040px; margin:0 auto; padding:28px 20px 60px; }
-    .badge { display:inline-block; font-size:11px; padding:3px 9px; border-radius:999px; background:#1e3a8a; color:#bfdbfe; margin-bottom:10px; font-weight:600; }
-    h1 { margin:0 0 6px; font-size:28px; }
-    .sub { color:var(--muted); margin:0 0 22px; font-size:14px; }
-    .grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
-    @media (max-width:760px) { .grid { grid-template-columns:1fr; } }
-    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; margin-bottom:16px; }
-    label { display:block; font-size:12px; color:var(--muted); margin-bottom:6px; font-weight:600; }
-    input, textarea { width:100%; background:#070b12; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:9px 11px; font-size:13px; }
-    textarea { font-family:ui-monospace,Consolas,monospace; min-height:120px; }
-    button { background:var(--accent); color:#0c192c; border:0; border-radius:8px; padding:9px 15px; font-weight:700; cursor:pointer; font-size:13px; margin-top:10px; }
-    button.sec { background:#1f2937; color:var(--text); margin-right:6px; }
-    pre { margin:10px 0 0; background:#070b12; border:1px solid var(--border); border-radius:10px; padding:12px; white-space:pre-wrap; font-family:ui-monospace,Consolas,monospace; font-size:12.5px; max-height:360px; overflow:auto; }
+    body { margin:0; font-family:'Inter',system-ui,sans-serif; color:var(--text); background:radial-gradient(ellipse 80% 50% at 50% -15%, rgba(96,165,250,.13), transparent), var(--bg); min-height:100vh; }
+    code, pre, .mono { font-family:'JetBrains Mono',ui-monospace,Consolas,monospace; }
+    .topbar { border-bottom:1px solid var(--border); background:rgba(7,10,16,.86); backdrop-filter:blur(12px); position:sticky; top:0; z-index:20; }
+    .topbar-in { max-width:1280px; margin:0 auto; padding:14px 22px; display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .logo { width:34px; height:34px; border-radius:10px; background:linear-gradient(135deg,#60a5fa,#22d3ee); display:grid; place-items:center; color:#041527; font-weight:800; }
+    .brand h1 { margin:0; font-size:16px; }
+    .brand span { font-size:12px; color:var(--muted); }
+    .tabs { display:flex; gap:6px; background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:4px; }
+    .tab { background:transparent; color:var(--muted); border:0; border-radius:7px; padding:7px 14px; font-size:12.5px; font-weight:600; cursor:pointer; }
+    .tab.active { background:rgba(96,165,250,.18); color:var(--text); border:1px solid rgba(96,165,250,.4); }
+    .wrap { max-width:1280px; margin:0 auto; padding:22px 22px 64px; }
+    .card { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:18px; margin-bottom:14px; }
+    .card h2 { margin:0 0 12px; font-size:13.5px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    .btn { background:linear-gradient(135deg,#60a5fa,#22d3ee); color:#041527; border:0; border-radius:9px; padding:9px 16px; font-weight:700; cursor:pointer; font-size:13px; }
+    .btn-ghost { background:#111927; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:6px 11px; font-size:11.5px; font-weight:600; cursor:pointer; }
+    input, textarea { background:#080c14; border:1px solid var(--border); color:var(--text); border-radius:8px; padding:9px 11px; font-size:13px; }
+    textarea { width:100%; font-family:'JetBrains Mono',monospace; font-size:12px; min-height:130px; }
+    .grid2 { display:grid; grid-template-columns:1.1fr 1fr; gap:16px; }
+    @media (max-width:920px) { .grid2 { grid-template-columns:1fr; } }
+    .cities { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
+    .city { background:#0c1320; border:1px solid var(--border); color:#cbd5e1; border-radius:999px; padding:5px 11px; font-size:11.5px; cursor:pointer; }
+    .city.active, .city:hover { border-color:var(--accent); color:var(--text); background:#112240; }
+    .periods { display:grid; grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); gap:10px; margin-top:12px; }
+    .pcard { background:#080c14; border:1px solid var(--border); border-radius:11px; padding:12px; }
+    .pcard .name { font-size:11.5px; color:var(--muted); font-weight:600; }
+    .pcard .temp { font-size:26px; font-weight:800; margin:4px 0; }
+    .pcard .short { font-size:12px; color:#cbd5e1; }
+    .pcard .wind { font-size:11px; color:var(--cyan); margin-top:6px; font-family:'JetBrains Mono',monospace; }
+    .alert-card { background:#080c14; border:1px solid var(--border); border-left:3px solid var(--amber); border-radius:10px; padding:12px; margin-top:8px; }
+    .alert-Severe, .alert-Extreme { border-left-color:var(--red); }
+    .alert-Minor { border-left-color:var(--accent); }
+    .pill { font-size:11px; padding:2px 8px; border-radius:999px; border:1px solid var(--border); color:var(--muted); }
+    pre { margin:0; background:#070b12; border:1px solid var(--border); border-radius:10px; padding:12px; white-space:pre-wrap; font-size:12px; max-height:320px; overflow:auto; }
+    .frame { border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin-top:8px; background:#080c14; }
+    .dir-tx { color:var(--accent); font-weight:700; font-size:11px; }
+    .dir-rx { color:var(--green); font-weight:700; font-size:11px; }
+    .hidden { display:none!important; }
+    svg { width:100%; display:block; }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <span class="badge">04 · Model Context Protocol · JSON-RPC 2.0</span>
-    <h1>MCP Weather Server</h1>
-    <p class="sub">Live US National Weather Service (<code>api.weather.gov</code>) MCP server deployed over HTTP JSON-RPC 2.0 at <code>POST /api/mcp</code> (plus stdio via <code>weather_server.py</code>).</p>
-
-    <div class="grid">
-      <div class="card">
-        <label>Tool: <code>get_alerts(state)</code></label>
-        <input id="state" value="CA" maxlength="2" />
-        <button id="alertBtn">Fetch Active Alerts</button>
-        <pre id="alertOut">Enter a 2-letter US state code (CA, NY, TX, FL...)</pre>
-      </div>
-      <div class="card">
-        <label>Tool: <code>get_forecast(latitude, longitude)</code></label>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-          <input id="lat" type="number" step="0.0001" value="37.7749" />
-          <input id="lon" type="number" step="0.0001" value="-122.4194" />
+  <header class="topbar">
+    <div class="topbar-in">
+      <div class="brand">
+        <div class="logo">M</div>
+        <div>
+          <h1>MCP Weather Workbench</h1>
+          <span>Model Context Protocol 2024-11-05 · JSON-RPC 2.0 · Live api.weather.gov</span>
         </div>
-        <button id="fcBtn">Fetch Forecast</button>
-        <pre id="fcOut">Default: San Francisco (37.7749, -122.4194)</pre>
+      </div>
+      <div class="tabs">
+        <button class="tab active" onclick="switchTab('dash')">Live Telemetry</button>
+        <button class="tab" onclick="switchTab('rpc')">Protocol Console</button>
+        <button class="tab" onclick="switchTab('cfg')">Client Config</button>
       </div>
     </div>
+  </header>
 
-    <div class="card">
-      <label>Raw JSON-RPC 2.0 Inspector (<code>POST /api/mcp</code>)</label>
-      <div>
-        <button class="sec" onclick="setRpc('initialize')">initialize</button>
-        <button class="sec" onclick="setRpc('tools/list')">tools/list</button>
-        <button class="sec" onclick="setRpc('ping')">ping</button>
-        <button class="sec" onclick="setRpc('tools/call')">tools/call (CA)</button>
+  <main class="wrap">
+    <!-- TAB 1: LIVE TELEMETRY -->
+    <section id="tab-dash">
+      <div class="card">
+        <h2>US Station Selector <span class="pill" id="gridMeta">Select a city or enter coordinates</span></h2>
+        <div class="cities" id="cityChips"></div>
+        <div class="grid2">
+          <div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <input id="state" value="CA" maxlength="2" style="width:76px;text-transform:uppercase" placeholder="ST" />
+              <input id="lat" type="number" step="0.0001" value="37.7749" style="width:120px" />
+              <input id="lon" type="number" step="0.0001" value="-122.4194" style="width:125px" />
+              <button class="btn" id="fetchBtn">Query Live NWS</button>
+            </div>
+            <div style="margin-top:12px">
+              <svg id="tempChart" viewBox="0 0 600 175"></svg>
+            </div>
+          </div>
+          <div style="background:radial-gradient(circle at 1px 1px,#1b263a 1px,transparent 0) 0 0 / 18px 18px, #070b12;border:1px solid var(--border);border-radius:12px;padding:10px">
+            <svg id="usMap" viewBox="0 0 100 100" style="height:190px"></svg>
+          </div>
+        </div>
       </div>
-      <textarea id="rpcReq" style="margin-top:10px"></textarea>
-      <button id="rpcBtn">Send JSON-RPC Request</button>
-      <pre id="rpcOut">Response will appear here...</pre>
-    </div>
-  </div>
+
+      <div class="card">
+        <h2>Forecast Periods <span class="pill" id="fcLat">—</span></h2>
+        <div class="periods" id="periods"></div>
+      </div>
+
+      <div class="card">
+        <h2>Active Weather Alerts <span class="pill" id="alMeta">—</span></h2>
+        <div id="sevPills" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"></div>
+        <div id="alertsBox"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: PROTOCOL CONSOLE -->
+    <section id="tab-rpc" class="hidden">
+      <div class="card">
+        <h2>Full MCP Handshake & JSON-RPC 2.0 Transcript <button class="btn" onclick="runHandshake()">Run 4-Step Handshake</button></h2>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+          <button class="btn-ghost" onclick="setRpc('initialize')">initialize</button>
+          <button class="btn-ghost" onclick="setRpc('ping')">ping</button>
+          <button class="btn-ghost" onclick="setRpc('tools/list')">tools/list</button>
+          <button class="btn-ghost" onclick="setRpc('get_alerts')">tools/call get_alerts</button>
+          <button class="btn-ghost" onclick="setRpc('get_forecast')">tools/call get_forecast</button>
+          <button class="btn-ghost" onclick="setRpc('unknown')">Error -32601 Test</button>
+          <button class="btn-ghost" onclick="clearLog()">Clear Log</button>
+        </div>
+        <textarea id="rpcReq"></textarea>
+        <div style="margin-top:8px"><button class="btn" onclick="sendRpc()">Send JSON-RPC Frame → POST /api/mcp</button></div>
+      </div>
+      <div class="card">
+        <h2>Bidirectional Wire Log</h2>
+        <div id="wireLog"><div style="color:var(--muted);font-size:12.5px">Click "Run 4-Step Handshake" or send a frame to inspect live JSON-RPC 2.0 traffic.</div></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: CLIENT CONFIG -->
+    <section id="tab-cfg" class="hidden">
+      <div class="card">
+        <h2>Claude Desktop Config (stdio transport via <code>weather_server.py</code>)</h2>
+        <pre id="claudeCfg"></pre>
+      </div>
+      <div class="card">
+        <h2>Direct HTTP JSON-RPC 2.0 <code>curl</code> Example</h2>
+        <pre id="curlCfg"></pre>
+      </div>
+    </section>
+  </main>
 
   <script>
     const $ = (id) => document.getElementById(id);
-    const PRESETS = {
-      initialize: { jsonrpc: '2.0', id: 1, method: 'initialize', params: {} },
-      'tools/list': { jsonrpc: '2.0', id: 2, method: 'tools/list' },
-      ping: { jsonrpc: '2.0', id: 3, method: 'ping' },
-      'tools/call': { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'get_alerts', arguments: { state: 'CA' } } },
-    };
-    window.setRpc = (k) => { $('rpcReq').value = JSON.stringify(PRESETS[k], null, 2); };
+    const esc = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    let presets = [];
 
-    $('alertBtn').onclick = async () => {
-      $('alertOut').textContent = 'Querying api.weather.gov...';
-      const r = await (await fetch('/api/alerts?state=' + encodeURIComponent($('state').value))).json();
-      $('alertOut').textContent = r.result?.content?.[0]?.text || JSON.stringify(r, null, 2);
+    const RPC_PRESETS = {
+      initialize: { jsonrpc:'2.0', id:1, method:'initialize', params:{} },
+      ping: { jsonrpc:'2.0', id:2, method:'ping' },
+      'tools/list': { jsonrpc:'2.0', id:3, method:'tools/list' },
+      get_alerts: { jsonrpc:'2.0', id:4, method:'tools/call', params:{ name:'get_alerts', arguments:{ state:'CA' } } },
+      get_forecast: { jsonrpc:'2.0', id:5, method:'tools/call', params:{ name:'get_forecast', arguments:{ latitude:37.7749, longitude:-122.4194 } } },
+      unknown: { jsonrpc:'2.0', id:6, method:'tools/call', params:{ name:'does_not_exist', arguments:{} } },
     };
 
-    $('fcBtn').onclick = async () => {
-      $('fcOut').textContent = 'Querying api.weather.gov...';
-      const r = await (await fetch(`/api/forecast?latitude=${encodeURIComponent($('lat').value)}&longitude=${encodeURIComponent($('lon').value)}`)).json();
-      $('fcOut').textContent = r.result?.content?.[0]?.text || JSON.stringify(r, null, 2);
+    function switchTab(id) {
+      ['dash','rpc','cfg'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== id));
+      document.querySelectorAll('.tab').forEach((el, i) => el.classList.toggle('active', ['dash','rpc','cfg'][i] === id));
+    }
+
+    function drawMap(activeId) {
+      const outline = "M10,20 L25,14 L46,16 L68,20 L82,25 L94,25 L92,36 L86,44 L80,62 L81,86 L74,84 L71,72 L56,70 L49,82 L40,70 L20,66 L12,48 Z";
+      let svg = `<path d="${outline}" fill="#0f172a" stroke="#334155" stroke-width="0.8"/>`;
+      presets.forEach(c => {
+        const act = c.id === activeId;
+        svg += `<g style="cursor:pointer" onclick="pickCity('${c.id}')">
+          <circle cx="${c.mx}" cy="${c.my}" r="${act?3.2:2.1}" fill="${act?'#22d3ee':'#60a5fa'}" stroke="#041527" stroke-width="0.6"/>
+          <text x="${c.mx}" y="${c.my-4}" text-anchor="middle" fill="${act?'#eef2f7':'#94a3b8'}" font-size="3.4" font-weight="${act?'700':'500'}">${esc(c.state)}</text>
+        </g>`;
+      });
+      $('usMap').innerHTML = svg;
+    }
+
+    function drawTempChart(periods) {
+      const svg = $('tempChart');
+      if (!periods.length) { svg.innerHTML = `<text x="20" y="90" fill="#8fa0b5" font-size="13">No forecast periods returned for these coordinates.</text>`; return; }
+      const temps = periods.map(p => p.temperature);
+      const minT = Math.min(...temps) - 4, maxT = Math.max(...temps) + 4;
+      const W=600, H=175, pL=38, pR=18, pT=22, pB=30;
+      const sx = i => pL + (i / Math.max(1, periods.length - 1)) * (W - pL - pR);
+      const sy = v => H - pB - ((v - minT) / Math.max(1, maxT - minT)) * (H - pT - pB);
+      const line = periods.map((p,i) => `${i?'L':'M'}${sx(i).toFixed(1)},${sy(p.temperature).toFixed(1)}`).join(' ');
+      let out = `<line x1="${pL}" y1="${H-pB}" x2="${W-pR}" y2="${H-pB}" stroke="#243147"/>
+        <path d="${line}" fill="none" stroke="#38bdf8" stroke-width="2.6"/>`;
+      periods.forEach((p,i) => {
+        const x = sx(i), y = sy(p.temperature);
+        out += `<circle cx="${x}" cy="${y}" r="4" fill="${p.isDaytime?'#fbbf24':'#60a5fa'}"/>
+          <text x="${x}" y="${y-9}" text-anchor="middle" fill="#eef2f7" font-size="10.5" font-weight="700">${p.temperature}°</text>
+          <text x="${x}" y="${H-10}" text-anchor="middle" fill="#8fa0b5" font-size="9">${esc(p.name.split(' ')[0].slice(0,8))}</text>`;
+      });
+      svg.innerHTML = out;
+    }
+
+    window.pickCity = async (id) => {
+      const c = presets.find(x => x.id === id);
+      if (!c) return;
+      $('state').value = c.state; $('lat').value = c.lat; $('lon').value = c.lon;
+      document.querySelectorAll('.city').forEach(el => el.classList.toggle('active', el.dataset.id === id));
+      drawMap(id);
+      await fetchWeather();
     };
 
-    $('rpcBtn').onclick = async () => {
-      try {
-        const payload = JSON.parse($('rpcReq').value);
-        const res = await fetch('/api/mcp', {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify(payload),
-        });
-        $('rpcOut').textContent = JSON.stringify(await res.json(), null, 2);
-      } catch (e) {
-        $('rpcOut').textContent = 'Error: ' + e.message;
-      }
+    async function fetchWeather() {
+      const st = $('state').value.trim().toUpperCase();
+      const lat = $('lat').value, lon = $('lon').value;
+      $('periods').innerHTML = '<div style="color:var(--muted);font-size:12.5px">Fetching live forecast from api.weather.gov...</div>';
+      $('alertsBox').innerHTML = '<div style="color:var(--muted);font-size:12.5px">Fetching live alerts...</div>';
+      const [fc, al] = await Promise.all([
+        fetch(`/api/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}`).then(r => r.json()),
+        fetch(`/api/alerts?state=${encodeURIComponent(st)}`).then(r => r.json()),
+      ]);
+      $('gridMeta').textContent = fc.grid_office ? `NWS Grid ${fc.grid_office}` : `${lat}, ${lon}`;
+      $('fcLat').textContent = `${fc.latency_ms} ms`;
+      drawTempChart(fc.periods || []);
+      $('periods').innerHTML = (fc.periods || []).map(p =>
+        `<div class="pcard"><div class="name">${esc(p.name)}</div><div class="temp">${p.temperature}°${esc(p.unit)}</div><div class="short">${esc(p.shortForecast)}</div><div class="wind">${esc(p.windSpeed)} ${esc(p.windDirection)}${p.precipProb!=null?' · 💧'+p.precipProb+'%':''}</div></div>`
+      ).join('') || `<pre>${esc(fc.rpc?.result?.content?.[0]?.text || 'No data')}</pre>`;
+
+      $('alMeta').textContent = `${al.alerts.length} active · ${al.latency_ms} ms`;
+      $('sevPills').innerHTML = Object.entries(al.severity_counts || {}).map(([k,v]) => `<span class="pill">${esc(k)}: ${v}</span>`).join('');
+      $('alertsBox').innerHTML = (al.alerts || []).length
+        ? al.alerts.slice(0, 8).map(a => `<div class="alert-card alert-${esc(a.severity)}"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><strong>${esc(a.event)}</strong><span class="pill">${esc(a.severity)} · ${esc(a.urgency)}</span></div><div style="font-size:11.5px;color:var(--muted);margin-top:3px">${esc(a.area)}</div>${a.headline?`<div style="font-size:12.5px;margin-top:6px">${esc(a.headline)}</div>`:''}</div>`).join('')
+        : `<div style="color:var(--green);font-size:13px">No active alerts for ${esc(st)}.</div>`;
+    }
+
+    function appendLog(tx, rx, status, ms) {
+      const box = $('wireLog');
+      if (box.innerText.includes('Click "Run 4-Step')) box.innerHTML = '';
+      const el = document.createElement('div');
+      el.className = 'frame';
+      el.innerHTML = `<div style="display:flex;justify-content:space-between;margin-bottom:6px"><span class="dir-tx">→ TX ${esc(tx.method)}</span><span class="pill">HTTP ${status} · ${ms} ms</span></div><pre>${esc(JSON.stringify(tx))}</pre><div class="dir-rx" style="margin:6px 0 4px">← RX</div><pre>${rx === null ? '(204 No Content notification)' : esc(JSON.stringify(rx, null, 2))}</pre>`;
+      box.prepend(el);
+    }
+
+    window.setRpc = k => $('rpcReq').value = JSON.stringify(RPC_PRESETS[k], null, 2);
+    window.clearLog = () => $('wireLog').innerHTML = '';
+
+    async function sendOne(payload) {
+      const t0 = performance.now();
+      const res = await fetch('/api/mcp', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+      const ms = Math.round(performance.now() - t0);
+      const rx = res.status === 204 ? null : await res.json();
+      appendLog(payload, rx, res.status, ms);
+    }
+
+    window.sendRpc = async () => {
+      try { await sendOne(JSON.parse($('rpcReq').value)); } catch (e) { alert(e.message); }
     };
 
-    setRpc('tools/list');
+    window.runHandshake = async () => {
+      for (const msg of [
+        RPC_PRESETS.initialize,
+        { jsonrpc:'2.0', method:'notifications/initialized' },
+        RPC_PRESETS.ping,
+        RPC_PRESETS['tools/list'],
+      ]) { await sendOne(msg); }
+    };
+
+    async function init() {
+      const data = await (await fetch('/api/tools')).json();
+      presets = data.presets;
+      $('cityChips').innerHTML = presets.map(c => `<button class="city" data-id="${c.id}" onclick="pickCity('${c.id}')">${esc(c.name)}</button>`).join('');
+      setRpc('tools/list');
+      $('claudeCfg').textContent = JSON.stringify({ mcpServers: { weather: { command:'python', args:['04-mcp-weather-server/weather_server.py'] } } }, null, 2);
+      $('curlCfg').textContent = `curl -X POST ${location.origin}/api/mcp \\\n  -H "Content-Type: application/json" \\\n  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_alerts","arguments":{"state":"CA"}}}'`;
+      await pickCity('sf');
+    }
+    $('fetchBtn').onclick = fetchWeather;
+    init();
   </script>
 </body>
 </html>

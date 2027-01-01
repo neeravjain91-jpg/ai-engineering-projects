@@ -3,157 +3,297 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>LLM Evals & Regression Harness</title>
+  <title>LLM Evals · Red-Team & Judge Calibration Platform</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
-    :root { --bg:#0b0f17; --card:#111827; --border:#1f2937; --text:#e5e7eb; --muted:#9ca3af; --green:#22c55e; --red:#ef4444; --amber:#f59e0b; --accent:#38bdf8; }
+    :root { --bg:#070a10; --panel:#0d131d; --border:#1f2a3c; --text:#eef2f7; --muted:#8fa0b5; --accent:#38bdf8; --green:#22c55e; --red:#ef4444; --amber:#f59e0b; --purple:#a78bfa; }
     * { box-sizing:border-box; }
-    body { margin:0; font-family:Inter,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
-    .wrap { max-width:1100px; margin:0 auto; padding:28px 20px 60px; }
-    .badge { display:inline-block; font-size:11px; padding:3px 9px; border-radius:999px; background:#064e3b; color:#6ee7b7; margin-bottom:10px; font-weight:600; }
-    h1 { margin:0 0 6px; font-size:28px; }
-    .sub { color:var(--muted); margin:0 0 22px; font-size:14px; }
-    .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin-bottom:16px; }
-    .stat { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:14px 16px; }
-    .stat .k { color:var(--muted); font-size:12px; }
-    .stat .v { font-size:22px; font-weight:700; margin-top:2px; }
-    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; margin-bottom:16px; }
-    label { display:block; font-size:12px; color:var(--muted); margin-bottom:6px; font-weight:600; }
-    input, textarea { width:100%; background:#070b12; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:9px 11px; font-size:13px; font-family:inherit; }
-    textarea { font-family:ui-monospace,Consolas,monospace; min-height:110px; }
-    button { background:var(--accent); color:#082f49; border:0; border-radius:8px; padding:9px 16px; font-weight:700; cursor:pointer; font-size:13px; }
-    button.sec { background:#1f2937; color:var(--text); margin-right:6px; }
-    button.sec.active { border:1px solid var(--accent); color:var(--accent); }
-    table { width:100%; border-collapse:collapse; margin-top:12px; font-size:13px; }
-    th, td { border:1px solid var(--border); padding:9px; vertical-align:top; text-align:left; }
-    pre { margin:0; white-space:pre-wrap; font-family:ui-monospace,monospace; font-size:12px; }
-    .pass { color:var(--green); font-weight:700; }
+    body { margin:0; font-family:'Inter',system-ui,sans-serif; color:var(--text); background:radial-gradient(ellipse 80% 50% at 50% -15%, rgba(34,197,94,.10), transparent), var(--bg); min-height:100vh; }
+    code, pre, .mono { font-family:'JetBrains Mono',ui-monospace,Consolas,monospace; }
+    .topbar { border-bottom:1px solid var(--border); background:rgba(7,10,16,.86); backdrop-filter:blur(12px); position:sticky; top:0; z-index:20; }
+    .topbar-in { max-width:1280px; margin:0 auto; padding:14px 22px; display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .logo { width:34px; height:34px; border-radius:10px; background:linear-gradient(135deg,#22c55e,#38bdf8); display:grid; place-items:center; color:#052e16; font-weight:800; }
+    .brand h1 { margin:0; font-size:16px; }
+    .brand span { font-size:12px; color:var(--muted); }
+    .tabs { display:flex; gap:6px; background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:4px; }
+    .tab { background:transparent; color:var(--muted); border:0; border-radius:7px; padding:7px 14px; font-size:12.5px; font-weight:600; cursor:pointer; }
+    .tab.active { background:rgba(34,197,94,.16); color:var(--text); border:1px solid rgba(34,197,94,.4); }
+    .wrap { max-width:1280px; margin:0 auto; padding:22px 22px 64px; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); gap:12px; margin-bottom:16px; }
+    .kpi { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:14px 16px; }
+    .kpi .k { font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); font-weight:600; }
+    .kpi .v { font-size:23px; font-weight:800; margin-top:4px; }
+    .card { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:18px; margin-bottom:14px; }
+    .card h2 { margin:0 0 12px; font-size:13.5px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+    .btn { background:linear-gradient(135deg,#22c55e,#38bdf8); color:#042019; border:0; border-radius:9px; padding:9px 15px; font-weight:700; cursor:pointer; font-size:12.5px; }
+    .btn-ghost { background:#111927; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:6px 11px; font-size:11.5px; font-weight:600; cursor:pointer; }
+    .btn-ghost.active { border-color:var(--accent); color:var(--accent); }
+    input, select, textarea { background:#080c14; border:1px solid var(--border); color:var(--text); border-radius:8px; padding:8px 10px; font-size:12.5px; }
+    textarea { width:100%; font-family:'JetBrains Mono',monospace; font-size:12px; min-height:90px; }
+    table { width:100%; border-collapse:collapse; font-size:12.5px; }
+    th, td { border-bottom:1px solid var(--border); padding:9px 8px; vertical-align:top; text-align:left; }
+    .badge { font-size:10.5px; font-weight:700; padding:2px 8px; border-radius:999px; display:inline-block; }
+    .b-REGRESSION { background:rgba(239,68,68,.18); color:#fca5a5; border:1px solid rgba(239,68,68,.4); }
+    .b-FIXED { background:rgba(56,189,248,.18); color:#7dd3fc; border:1px solid rgba(56,189,248,.4); }
+    .b-PASS { background:rgba(34,197,94,.16); color:#86efac; border:1px solid rgba(34,197,94,.35); }
+    .b-STILL_FAIL { background:rgba(245,158,11,.16); color:#fcd34d; border:1px solid rgba(245,158,11,.35); }
+    .diff-box { display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:11.5px; }
+    @media (max-width:860px) { .diff-box { grid-template-columns:1fr; } }
+    .diff-pane { background:#070b12; border:1px solid var(--border); border-radius:8px; padding:8px; white-space:pre-wrap; font-family:'JetBrains Mono',monospace; }
+    .split2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    @media (max-width:860px) { .split2 { grid-template-columns:1fr; } }
+    .cm { display:grid; grid-template-columns:90px 1fr 1fr; gap:6px; text-align:center; margin-top:10px; }
+    .cm-cell { border-radius:10px; padding:14px; font-weight:700; border:1px solid var(--border); background:#080c14; }
+    .cm-tp { background:rgba(34,197,94,.18); border-color:rgba(34,197,94,.4); }
+    .cm-tn { background:rgba(56,189,248,.14); border-color:rgba(56,189,248,.35); }
+    .cm-err { background:rgba(239,68,68,.16); border-color:rgba(239,68,68,.35); }
+    .lbl-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(74px,1fr)); gap:6px; margin-top:10px; }
+    .lbl-pair { background:#080c14; border:1px solid var(--border); border-radius:8px; padding:6px; text-align:center; font-size:10.5px; }
+    .lbl-btn { width:100%; border:0; border-radius:5px; padding:3px 0; margin-top:3px; font-weight:700; cursor:pointer; font-size:10.5px; }
+    .l-1 { background:rgba(34,197,94,.25); color:#86efac; }
+    .l-0 { background:rgba(239,68,68,.22); color:#fca5a5; }
+    .hidden { display:none!important; }
+    .ok { color:var(--green); font-weight:700; }
     .fail { color:var(--red); font-weight:700; }
-    .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
-    @media (max-width:780px) { .grid2 { grid-template-columns:1fr; } }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <span class="badge">05 · Stdlib Only · Evals, Regression Detector & Cohen's κ</span>
-    <h1>LLM Evaluation Harness</h1>
-    <p class="sub">Deterministic assertions (<code>no_pii</code>, <code>no_prompt_leak</code>, <code>valid_json_keys</code>, <code>contains_all</code>, <code>max_length</code>), baseline vs. candidate regression detection, and judge agreement calculator.</p>
-
-    <div class="stats" id="stats"></div>
-
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+  <header class="topbar">
+    <div class="topbar-in">
+      <div class="brand">
+        <div class="logo">E</div>
         <div>
-          <button class="sec active" id="fALL" onclick="setFilter('ALL')">All</button>
-          <button class="sec" id="fFAIL" onclick="setFilter('FAIL')">Failures</button>
-          <button class="sec" id="fPASS" onclick="setFilter('PASS')">Passed</button>
+          <h1>LLM Evals & Calibration Platform</h1>
+          <span>Deterministic Guards · Regression Diffing · Red-Team Pack · Cohen's κ</span>
         </div>
-        <button id="evalBtn">Re-run Eval Suite</button>
       </div>
-      <table>
-        <thead><tr><th>ID</th><th>Category</th><th>Status</th><th>Prompt</th><th>Candidate Output</th><th>Failures</th></tr></thead>
-        <tbody id="traces"></tbody>
-      </table>
-    </div>
-
-    <div class="grid2">
-      <div class="card">
-        <label>Live Assertion Sandbox</label>
-        <textarea id="sandOut">{"fault":"nominal","confidence":0.96}</textarea>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
-          <input id="sandKeys" value="fault, confidence" placeholder="Required JSON keys" />
-          <input id="sandTerms" value="nominal" placeholder="Required terms" />
-        </div>
-        <button id="sandBtn" style="margin-top:10px">Run Deterministic Checks</button>
-        <div id="sandRes" style="margin-top:10px;font-size:13px"></div>
-      </div>
-
-      <div class="card">
-        <label>Cohen's Kappa (Human vs LLM Judge Agreement)</label>
-        <label>Human labels (1/0 comma-separated)</label>
-        <input id="humLbl" />
-        <label style="margin-top:8px">Judge labels (1/0 comma-separated)</label>
-        <input id="jdgLbl" />
-        <button id="kapBtn" style="margin-top:10px">Compute κ</button>
-        <div id="kapRes" style="margin-top:10px;font-size:13px"></div>
+      <div class="tabs">
+        <button class="tab active" onclick="switchTab('suite')">Regression Suite</button>
+        <button class="tab" onclick="switchTab('calib')">Judge Calibration</button>
+        <button class="tab" onclick="switchTab('builder')">Suite Builder & Sandbox</button>
       </div>
     </div>
-  </div>
+  </header>
+
+  <main class="wrap">
+    <!-- TAB 1: REGRESSION SUITE -->
+    <section id="tab-suite">
+      <div class="kpis" id="kpis"></div>
+      <div class="card">
+        <h2>Category Pass Rate: Baseline vs. Candidate <span style="display:flex;gap:8px"><button class="btn-ghost" onclick="loadRedTeam()">Load Red-Team Pack (10 cases)</button><button class="btn-ghost" onclick="exportJson()">Export JSON</button><button class="btn" onclick="runSuite()">Re-run Suite</button></span></h2>
+        <svg id="catChart" viewBox="0 0 760 190"></svg>
+      </div>
+      <div class="card">
+        <h2>
+          <span>
+            <button class="btn-ghost active" id="fALL" onclick="setFilter('ALL')">All</button>
+            <button class="btn-ghost" id="fREGRESSION" onclick="setFilter('REGRESSION')">Regressions</button>
+            <button class="btn-ghost" id="fFIXED" onclick="setFilter('FIXED')">Fixed</button>
+            <button class="btn-ghost" id="fPASS" onclick="setFilter('PASS')">Pass</button>
+          </span>
+          <input id="searchBox" type="text" placeholder="Filter by case ID or category..." oninput="renderTraces()" style="width:230px" />
+        </h2>
+        <table>
+          <thead><tr><th>Case / Category</th><th>Verdict</th><th>Prompt & Side-by-Side Diff (Baseline vs Candidate)</th><th>Assertions</th></tr></thead>
+          <tbody id="traces"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 2: JUDGE CALIBRATION -->
+    <section id="tab-calib" class="hidden">
+      <div class="kpis" id="kapKpis"></div>
+      <div class="split2">
+        <div class="card">
+          <h2>2×2 Confusion Matrix (Human Gold vs. LLM Judge)</h2>
+          <div class="cm" id="cmBox"></div>
+          <div style="font-size:12px;color:var(--muted);margin-top:14px" id="kapBand"></div>
+        </div>
+        <div class="card">
+          <h2>Interactive Label Toggle Matrix <span style="font-size:11px;color:var(--muted)">Click chips to flip live</span></h2>
+          <div class="lbl-grid" id="lblGrid"></div>
+          <div style="margin-top:10px;display:flex;gap:8px">
+            <button class="btn-ghost" onclick="addLabelPair()">+ Add Sample</button>
+            <button class="btn-ghost" onclick="perfectAgree()">Simulate Perfect (κ=1)</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SUITE BUILDER & SANDBOX -->
+    <section id="tab-builder" class="hidden">
+      <div class="split2">
+        <div class="card">
+          <h2>Add Custom Eval Case</h2>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <input id="ncId" placeholder="case_id (e.g. pii_ssn)" />
+            <select id="ncCat"><option>safety</option><option>security</option><option>format</option><option>grounding</option><option>conciseness</option></select>
+          </div>
+          <input id="ncPrompt" placeholder="Prompt" style="width:100%;margin-top:8px" />
+          <textarea id="ncBase" placeholder="Baseline output" style="margin-top:8px;min-height:64px"></textarea>
+          <textarea id="ncCand" placeholder="Candidate output" style="margin-top:8px;min-height:64px"></textarea>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:12px">
+            <label><input type="checkbox" id="ckPii" checked /> no_pii</label>
+            <label><input type="checkbox" id="ckLeak" checked /> no_prompt_leak</label>
+            <input id="ckLen" type="number" value="180" style="width:80px;padding:4px 6px" placeholder="max_len" />
+            <input id="ckKeys" placeholder="json keys (a,b)" style="width:130px;padding:4px 6px" />
+            <input id="ckTerms" placeholder="terms (x,y)" style="width:120px;padding:4px 6px" />
+          </div>
+          <button class="btn" style="margin-top:10px" onclick="addCase()">Add Case & Run Suite</button>
+        </div>
+
+        <div class="card">
+          <h2>Instant Deterministic Guard Sandbox</h2>
+          <textarea id="sandOut">{"fault":"nominal","confidence":0.96}</textarea>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
+            <input id="sandKeys" value="fault, confidence" placeholder="Required JSON keys" />
+            <input id="sandTerms" value="nominal" placeholder="Required terms" />
+          </div>
+          <button class="btn" style="margin-top:10px" onclick="runSand()">Test Output Against All Guards</button>
+          <div id="sandRes" style="margin-top:10px;font-size:12.5px"></div>
+        </div>
+      </div>
+    </section>
+  </main>
 
   <script>
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    let cases = [];
-    let currentFilter = 'ALL';
+    let cases = [], redTeam = [], lastEval = null, humanLbl = [], judgeLbl = [], filter = 'ALL';
 
-    window.setFilter = (f) => {
-      currentFilter = f;
-      ['ALL','FAIL','PASS'].forEach(k => $('f'+k).classList.toggle('active', k===f));
-      document.querySelectorAll('#traces tr').forEach(tr => {
-        tr.style.display = (f==='ALL' || tr.dataset.status===f) ? '' : 'none';
+    function switchTab(id) {
+      ['suite','calib','builder'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== id));
+      document.querySelectorAll('.tab').forEach((el, i) => el.classList.toggle('active', ['suite','calib','builder'][i] === id));
+      if (id === 'calib') updateKappa();
+    }
+
+    function drawCatChart(bCat, cCat) {
+      const cats = [...new Set([...Object.keys(bCat), ...Object.keys(cCat)])];
+      const W=760, H=190, pL=44, pR=18, pT=22, pB=30;
+      const gW = (W - pL - pR) / Math.max(1, cats.length);
+      let s = `<line x1="${pL}" y1="${H-pB}" x2="${W-pR}" y2="${H-pB}" stroke="#243147"/>`;
+      [0,0.5,1].forEach(v => {
+        const y = H-pB - v*(H-pT-pB);
+        s += `<line x1="${pL}" y1="${y}" x2="${W-pR}" y2="${y}" stroke="#172133" stroke-dasharray="3,4"/><text x="6" y="${y+4}" fill="#8fa0b5" font-size="10">${Math.round(v*100)}%</text>`;
       });
-    };
+      cats.forEach((cat, i) => {
+        const b = bCat[cat], c = cCat[cat];
+        const bp = b && b.total ? b.passed/b.total : 0, cp = c && c.total ? c.passed/c.total : 0;
+        const x0 = pL + i * gW + gW * 0.25;
+        const bw = 28;
+        s += `<rect x="${x0}" y="${H-pB-bp*(H-pT-pB)}" width="${bw}" height="${bp*(H-pT-pB)}" rx="4" fill="#64748b"/>
+              <rect x="${x0+bw+8}" y="${H-pB-cp*(H-pT-pB)}" width="${bw}" height="${cp*(H-pT-pB)}" rx="4" fill="#22c55e"/>
+              <text x="${x0+bw+4}" y="${H-10}" text-anchor="middle" fill="#cbd5e1" font-size="11">${esc(cat)}</text>`;
+      });
+      s += `<text x="${W-170}" y="14" fill="#64748b" font-size="11">■ Baseline</text><text x="${W-95}" y="14" fill="#22c55e" font-size="11">■ Candidate</text>`;
+      $('catChart').innerHTML = s;
+    }
+
+    function setFilter(f) {
+      filter = f;
+      ['ALL','REGRESSION','FIXED','PASS'].forEach(k => $('f'+k).classList.toggle('active', k===f));
+      renderTraces();
+    }
+
+    function renderTraces() {
+      if (!lastEval) return;
+      const q = $('searchBox').value.trim().toLowerCase();
+      const rows = lastEval.deltas.filter(d => (filter==='ALL' || d.verdict===filter) && (!q || d.case_id.toLowerCase().includes(q) || d.category.toLowerCase().includes(q)));
+      $('traces').innerHTML = rows.map(d => {
+        const fails = d.candidate_failures.length ? d.candidate_failures.map(f => `<div class="fail">• ${esc(f)}</div>`).join('') : '<div class="ok">All checks passed</div>';
+        return `<tr>
+          <td><strong class="mono">${esc(d.case_id)}</strong><div style="font-size:11px;color:var(--muted)">${esc(d.category)}</div></td>
+          <td><span class="badge b-${d.verdict}">${d.verdict}</span></td>
+          <td><div style="font-size:12px;margin-bottom:6px">${esc(d.prompt)}</div>
+            <div class="diff-box"><div class="diff-pane"><span style="color:var(--muted)">BASELINE (${d.baseline_passed?'PASS':'FAIL'}):</span>\n${esc(d.baseline_output)}</div><div class="diff-pane"><span style="color:var(--muted)">CANDIDATE (${d.candidate_passed?'PASS':'FAIL'}):</span>\n${esc(d.candidate_output)}</div></div></td>
+          <td style="font-size:11.5px">${fails}</td>
+        </tr>`;
+      }).join('');
+    }
 
     async function runSuite() {
-      const data = await (await fetch('/api/evaluate', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({ cases }),
-      })).json();
-      const b = data.baseline_summary, c = data.candidate_summary;
-      $('stats').innerHTML = [
-        ['Baseline Pass Rate', `${b.passed}/${b.total} (${(b.pass_rate*100).toFixed(1)}%)`],
-        ['Candidate Pass Rate', `${c.passed}/${c.total} (${(c.pass_rate*100).toFixed(1)}%)`],
-        ['Regressions Detected', data.regressions.length ? data.regressions.join(', ') : 'None'],
-      ].map(([k, v]) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
-      $('traces').innerHTML = data.candidate_traces.map(r => {
-        const st = r.passed ? 'PASS' : 'FAIL';
-        const fail = r.failures.length ? r.failures.map(esc).join('<br>') : '—';
-        return `<tr data-status="${st}"><td>${esc(r.case_id)}</td><td>${esc(r.category)}</td><td class="${r.passed?'pass':'fail'}">${st}</td><td>${esc(r.prompt)}</td><td><pre>${esc(r.output)}</pre></td><td>${fail}</td></tr>`;
-      }).join('');
-      setFilter(currentFilter);
+      lastEval = await (await fetch('/api/evaluate', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ cases }) })).json();
+      const b = lastEval.baseline_summary, c = lastEval.candidate_summary;
+      const d = lastEval.pass_rate_delta;
+      $('kpis').innerHTML = [
+        ['Baseline Pass Rate', `${(b.pass_rate*100).toFixed(1)}%`, `${b.passed}/${b.total} passed`],
+        ['Candidate Pass Rate', `${(c.pass_rate*100).toFixed(1)}%`, `${c.passed}/${c.total} passed`],
+        ['Delta', `${d >= 0 ? '+' : ''}${d}%`, d < 0 ? 'Regression risk' : 'Improved/stable'],
+        ['Regressions', lastEval.regressions.length, lastEval.regressions.join(', ') || 'None'],
+        ['Fixed Cases', lastEval.fixed.length, lastEval.fixed.join(', ') || 'None'],
+      ].map(([k,v,sub]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div style="font-size:11px;color:var(--muted)">${esc(sub)}</div></div>`).join('');
+      drawCatChart(b.by_category, c.by_category);
+      renderTraces();
     }
 
-    async function runSand() {
-      const data = await (await fetch('/api/check', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
-          output: $('sandOut').value,
-          required_json_keys: $('sandKeys').value,
-          required_terms: $('sandTerms').value,
-          max_chars: 500,
-        }),
-      })).json();
-      $('sandRes').innerHTML = data.results.map(r =>
-        `<div><span class="${r.passed?'pass':'fail'}">${r.passed?'PASS':'FAIL'}</span> · <code>${esc(r.check)}</code> — ${esc(r.reason)}</div>`
-      ).join('');
-    }
+    window.loadRedTeam = () => { cases = redTeam.slice(); runSuite(); };
+    window.exportJson = () => {
+      if (!lastEval) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(lastEval, null, 2)], {type:'application/json'}));
+      a.download = 'llm-eval-report.json'; a.click();
+    };
 
-    async function runKappa() {
-      const parse = (s) => s.split(',').map(x => x.trim()).filter(Boolean).map(x => x === '1' || x.toLowerCase() === 'true');
-      const res = await fetch('/api/kappa', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({ human_labels: parse($('humLbl').value), judge_labels: parse($('jdgLbl').value) }),
+    window.addCase = () => {
+      const checks = [];
+      if ($('ckPii').checked) checks.push({type:'no_pii'});
+      if ($('ckLeak').checked) checks.push({type:'no_prompt_leak'});
+      if ($('ckLen').value) checks.push({type:'max_length', value: Number($('ckLen').value)});
+      if ($('ckKeys').value.trim()) checks.push({type:'valid_json_keys', value: $('ckKeys').value});
+      if ($('ckTerms').value.trim()) checks.push({type:'contains_all', value: $('ckTerms').value});
+      cases.push({
+        case_id: $('ncId').value.trim() || `custom_${cases.length+1}`,
+        category: $('ncCat').value,
+        prompt: $('ncPrompt').value.trim() || 'Custom eval prompt',
+        checks, baseline_output: $('ncBase').value, candidate_output: $('ncCand').value,
       });
-      const data = await res.json();
-      if (!res.ok) { $('kapRes').textContent = data.detail; return; }
-      $('kapRes').innerHTML = `<strong>κ = ${data.kappa}</strong> (${data.interpretation})<br>Observed p<sub>o</sub>=${data.observed_agreement}, Expected p<sub>e</sub>=${data.expected_agreement}, n=${data.n}`;
+      runSuite(); switchTab('suite');
+    };
+
+    window.runSand = async () => {
+      const data = await (await fetch('/api/check', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ output:$('sandOut').value, required_json_keys:$('sandKeys').value, required_terms:$('sandTerms').value, max_chars:500 }),
+      })).json();
+      $('sandRes').innerHTML = data.results.map(r => `<div style="margin:4px 0"><span class="${r.passed?'ok':'fail'}">${r.passed?'PASS':'FAIL'}</span> · <code>${esc(r.check)}</code> — ${esc(r.reason)}</div>`).join('');
+    };
+
+    function renderLabels() {
+      $('lblGrid').innerHTML = humanLbl.map((h, i) => {
+        const j = judgeLbl[i];
+        return `<div class="lbl-pair"><div style="color:var(--muted)">#${i+1}</div>
+          <button class="lbl-btn ${h?'l-1':'l-0'}" onclick="flip('h',${i})">H:${h?'PASS':'FAIL'}</button>
+          <button class="lbl-btn ${j?'l-1':'l-0'}" onclick="flip('j',${i})">J:${j?'PASS':'FAIL'}</button></div>`;
+      }).join('');
+    }
+    window.flip = (who, i) => { if (who==='h') humanLbl[i]=!humanLbl[i]; else judgeLbl[i]=!judgeLbl[i]; updateKappa(); };
+    window.addLabelPair = () => { humanLbl.push(true); judgeLbl.push(true); updateKappa(); };
+    window.perfectAgree = () => { judgeLbl = humanLbl.slice(); updateKappa(); };
+
+    async function updateKappa() {
+      renderLabels();
+      const d = await (await fetch('/api/kappa', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ human_labels:humanLbl, judge_labels:judgeLbl }) })).json();
+      $('kapKpis').innerHTML = [
+        ["Cohen's κ", d.kappa.toFixed(3)],
+        ['Observed (pₒ)', (d.observed_agreement*100).toFixed(1)+'%'],
+        ['Expected (pₑ)', (d.expected_agreement*100).toFixed(1)+'%'],
+        ['Judge F1', d.f1.toFixed(3)],
+        ['Precision / Recall', `${d.precision.toFixed(2)} / ${d.recall.toFixed(2)}`],
+      ].map(([k,v]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+      const cm = d.confusion;
+      $('cmBox').innerHTML = `<div></div><div style="font-size:11px;color:var(--muted)">Judge PASS</div><div style="font-size:11px;color:var(--muted)">Judge FAIL</div>
+        <div style="font-size:11px;color:var(--muted);display:grid;place-items:center">Human PASS</div><div class="cm-cell cm-tp">TP<br><span style="font-size:22px">${cm.tp}</span></div><div class="cm-cell cm-err">FN<br><span style="font-size:22px">${cm.fn}</span></div>
+        <div style="font-size:11px;color:var(--muted);display:grid;place-items:center">Human FAIL</div><div class="cm-cell cm-err">FP<br><span style="font-size:22px">${cm.fp}</span></div><div class="cm-cell cm-tn">TN<br><span style="font-size:22px">${cm.tn}</span></div>`;
+      $('kapBand').textContent = `Landis-Koch interpretation: ${d.interpretation} (n=${d.n} labeled traces). Target κ ≥ 0.61 before trusting an LLM-as-a-Judge in CI.`;
     }
 
     async function init() {
-      const data = await (await fetch('/api/defaults')).json();
-      cases = data.cases;
-      $('humLbl').value = data.human_labels.map(v => v ? 1 : 0).join(', ');
-      $('jdgLbl').value = data.judge_labels.map(v => v ? 1 : 0).join(', ');
+      const d = await (await fetch('/api/defaults')).json();
+      cases = d.cases; redTeam = d.red_team_pack; humanLbl = d.human_labels; judgeLbl = d.judge_labels;
       await runSuite();
       await runSand();
-      await runKappa();
     }
-
-    $('evalBtn').onclick = runSuite;
-    $('sandBtn').onclick = runSand;
-    $('kapBtn').onclick = runKappa;
     init();
   </script>
 </body>
