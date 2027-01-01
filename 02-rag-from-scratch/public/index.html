@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hybrid RAG Playground</title>
+  <style>
+    :root { --bg:#0b0f17; --card:#111827; --border:#1f2937; --text:#e5e7eb; --muted:#9ca3af; --accent:#2dd4bf; --blue:#60a5fa; --amber:#fbbf24; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+    .wrap { max-width:1080px; margin:0 auto; padding:28px 20px 60px; }
+    .badge { display:inline-block; font-size:11px; padding:3px 9px; border-radius:999px; background:#115e59; color:#99f6e4; margin-bottom:10px; font-weight:600; }
+    h1 { margin:0 0 6px; font-size:28px; }
+    .sub { color:var(--muted); margin:0 0 22px; font-size:14px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; margin-bottom:16px; }
+    label { display:block; font-size:12px; color:var(--muted); margin-bottom:6px; font-weight:600; }
+    input, select, textarea { width:100%; background:#070b12; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:9px 11px; font-size:13px; font-family:inherit; }
+    textarea { font-family:ui-monospace,Consolas,monospace; min-height:150px; }
+    .row { display:grid; grid-template-columns:3fr 1fr 1fr 1fr auto; gap:10px; align-items:end; }
+    @media (max-width:780px) { .row { grid-template-columns:1fr 1fr; } }
+    button { background:var(--accent); color:#042f2e; border:0; border-radius:8px; padding:10px 16px; font-weight:700; cursor:pointer; font-size:13px; }
+    button.sec { background:#1f2937; color:var(--text); }
+    .cols { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:12px; }
+    @media (max-width:860px) { .cols { grid-template-columns:1fr; } }
+    .col-box { background:#070b12; border:1px solid var(--border); border-radius:10px; padding:12px; }
+    .hit { border-top:1px solid var(--border); padding:8px 0; font-size:12.5px; }
+    .hit:first-of-type { border-top:0; }
+    .id { font-family:ui-monospace,monospace; font-weight:700; color:var(--accent); }
+    pre { margin:6px 0 0; background:#070b12; border:1px solid var(--border); border-radius:10px; padding:12px; white-space:pre-wrap; font-family:ui-monospace,Consolas,monospace; font-size:12px; }
+    table { width:100%; border-collapse:collapse; margin-top:10px; font-size:13px; }
+    th, td { text-align:left; border-bottom:1px solid var(--border); padding:8px 10px; }
+    .err { color:#f87171; font-size:13px; margin-top:8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <span class="badge">02 · Stdlib Only · Hybrid TF-IDF + BM25 + RRF</span>
+    <h1>Hybrid RAG From Scratch</h1>
+    <p class="sub">Overlapping word chunker, TF-IDF cosine + BM25 ranking fused with Reciprocal Rank Fusion (RRF), grounded citation prompt builder, and Recall@K / MRR benchmark.</p>
+
+    <div class="card">
+      <div class="row">
+        <div>
+          <label for="query">Search Query</label>
+          <input id="query" type="text" placeholder="Ask a question..." />
+        </div>
+        <div>
+          <label for="mode">Mode</label>
+          <select id="mode">
+            <option value="hybrid">Hybrid (RRF)</option>
+            <option value="bm25">BM25 only</option>
+            <option value="tfidf">TF-IDF only</option>
+          </select>
+        </div>
+        <div>
+          <label for="chunkSize">Chunk size</label>
+          <input id="chunkSize" type="number" min="5" max="300" value="30" />
+        </div>
+        <div>
+          <label for="topK">Top K</label>
+          <input id="topK" type="number" min="1" max="10" value="2" />
+        </div>
+        <button id="runBtn">Retrieve</button>
+      </div>
+      <div id="err" class="err"></div>
+
+      <div class="cols" id="comparison"></div>
+
+      <div style="margin-top:14px">
+        <label>Grounded Citation Prompt</label>
+        <pre id="promptOut">Run retrieval to build a grounded prompt...</pre>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <label style="margin:0">Corpus Documents (JSON array of <code>{source, text}</code>)</label>
+        <button id="benchBtn" class="sec">Run Recall@2 & MRR Benchmark</button>
+      </div>
+      <textarea id="docsJson" style="margin-top:8px"></textarea>
+      <div id="benchOut"></div>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    let defaultBench = [];
+
+    async function init() {
+      const data = await (await fetch('/api/defaults')).json();
+      $('query').value = data.default_query;
+      $('docsJson').value = JSON.stringify(data.documents, null, 2);
+      defaultBench = data.benchmark_queries;
+      await runRetrieve();
+    }
+
+    function parseDocs() {
+      return JSON.parse($('docsJson').value);
+    }
+
+    async function runRetrieve() {
+      $('err').textContent = '';
+      try {
+        const res = await fetch('/api/retrieve', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            documents: parseDocs(),
+            query: $('query').value,
+            mode: $('mode').value,
+            chunk_size: Number($('chunkSize').value),
+            overlap: Math.min(6, Number($('chunkSize').value) - 1),
+            top_k: Number($('topK').value),
+          }),
+        });
+        if (!res.ok) throw new Error((await res.json()).detail || 'Retrieve failed');
+        const data = await res.json();
+        $('comparison').innerHTML = ['tfidf', 'bm25', 'hybrid'].map(m => {
+          const hits = data.comparison[m].map(h =>
+            `<div class="hit"><span class="id">[${esc(h.chunk_id)}]</span> <span style="color:#9ca3af">score=${h.score.toFixed(4)}</span><div>${esc(h.text)}</div></div>`
+          ).join('') || '<div class="hit" style="color:#9ca3af">No matching chunks</div>';
+          return `<div class="col-box"><label>${m.toUpperCase()} Ranking</label>${hits}</div>`;
+        }).join('');
+        $('promptOut').textContent = data.grounded_prompt;
+      } catch (e) {
+        $('err').textContent = e.message;
+      }
+    }
+
+    async function runBench() {
+      $('err').textContent = '';
+      try {
+        const res = await fetch('/api/benchmark', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            documents: parseDocs(),
+            queries: defaultBench,
+            chunk_size: Number($('chunkSize').value),
+            overlap: Math.min(6, Number($('chunkSize').value) - 1),
+            k: 2,
+          }),
+        });
+        if (!res.ok) throw new Error((await res.json()).detail || 'Benchmark failed');
+        const data = await res.json();
+        $('benchOut').innerHTML = `<table><thead><tr><th>Mode</th><th>Recall@${data.k}</th><th>MRR</th><th>Chunks Indexed</th></tr></thead><tbody>` +
+          ['tfidf', 'bm25', 'hybrid'].map(m =>
+            `<tr><td><strong>${m.toUpperCase()}</strong></td><td>${data.metrics[m].recall_at_k.toFixed(2)}</td><td>${data.metrics[m].mrr.toFixed(2)}</td><td>${data.chunk_count}</td></tr>`
+          ).join('') + '</tbody></table>';
+      } catch (e) {
+        $('err').textContent = e.message;
+      }
+    }
+
+    $('runBtn').onclick = runRetrieve;
+    $('benchBtn').onclick = runBench;
+    init();
+  </script>
+</body>
+</html>

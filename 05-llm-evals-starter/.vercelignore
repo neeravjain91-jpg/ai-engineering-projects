@@ -1,0 +1,7 @@
+test_*.py
+.pytest_cache/
+__pycache__/
+outputs/
+results.json
+*.html
+!public/*.html

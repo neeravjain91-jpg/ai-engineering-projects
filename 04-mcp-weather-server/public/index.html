@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MCP Weather Server (HTTP + JSON-RPC 2.0)</title>
+  <style>
+    :root { --bg:#0b0f17; --card:#111827; --border:#1f2937; --text:#e5e7eb; --muted:#9ca3af; --accent:#60a5fa; --green:#34d399; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+    .wrap { max-width:1040px; margin:0 auto; padding:28px 20px 60px; }
+    .badge { display:inline-block; font-size:11px; padding:3px 9px; border-radius:999px; background:#1e3a8a; color:#bfdbfe; margin-bottom:10px; font-weight:600; }
+    h1 { margin:0 0 6px; font-size:28px; }
+    .sub { color:var(--muted); margin:0 0 22px; font-size:14px; }
+    .grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    @media (max-width:760px) { .grid { grid-template-columns:1fr; } }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; margin-bottom:16px; }
+    label { display:block; font-size:12px; color:var(--muted); margin-bottom:6px; font-weight:600; }
+    input, textarea { width:100%; background:#070b12; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:9px 11px; font-size:13px; }
+    textarea { font-family:ui-monospace,Consolas,monospace; min-height:120px; }
+    button { background:var(--accent); color:#0c192c; border:0; border-radius:8px; padding:9px 15px; font-weight:700; cursor:pointer; font-size:13px; margin-top:10px; }
+    button.sec { background:#1f2937; color:var(--text); margin-right:6px; }
+    pre { margin:10px 0 0; background:#070b12; border:1px solid var(--border); border-radius:10px; padding:12px; white-space:pre-wrap; font-family:ui-monospace,Consolas,monospace; font-size:12.5px; max-height:360px; overflow:auto; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <span class="badge">04 · Model Context Protocol · JSON-RPC 2.0</span>
+    <h1>MCP Weather Server</h1>
+    <p class="sub">Live US National Weather Service (<code>api.weather.gov</code>) MCP server deployed over HTTP JSON-RPC 2.0 at <code>POST /api/mcp</code> (plus stdio via <code>weather_server.py</code>).</p>
+
+    <div class="grid">
+      <div class="card">
+        <label>Tool: <code>get_alerts(state)</code></label>
+        <input id="state" value="CA" maxlength="2" />
+        <button id="alertBtn">Fetch Active Alerts</button>
+        <pre id="alertOut">Enter a 2-letter US state code (CA, NY, TX, FL...)</pre>
+      </div>
+      <div class="card">
+        <label>Tool: <code>get_forecast(latitude, longitude)</code></label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <input id="lat" type="number" step="0.0001" value="37.7749" />
+          <input id="lon" type="number" step="0.0001" value="-122.4194" />
+        </div>
+        <button id="fcBtn">Fetch Forecast</button>
+        <pre id="fcOut">Default: San Francisco (37.7749, -122.4194)</pre>
+      </div>
+    </div>
+
+    <div class="card">
+      <label>Raw JSON-RPC 2.0 Inspector (<code>POST /api/mcp</code>)</label>
+      <div>
+        <button class="sec" onclick="setRpc('initialize')">initialize</button>
+        <button class="sec" onclick="setRpc('tools/list')">tools/list</button>
+        <button class="sec" onclick="setRpc('ping')">ping</button>
+        <button class="sec" onclick="setRpc('tools/call')">tools/call (CA)</button>
+      </div>
+      <textarea id="rpcReq" style="margin-top:10px"></textarea>
+      <button id="rpcBtn">Send JSON-RPC Request</button>
+      <pre id="rpcOut">Response will appear here...</pre>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const PRESETS = {
+      initialize: { jsonrpc: '2.0', id: 1, method: 'initialize', params: {} },
+      'tools/list': { jsonrpc: '2.0', id: 2, method: 'tools/list' },
+      ping: { jsonrpc: '2.0', id: 3, method: 'ping' },
+      'tools/call': { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'get_alerts', arguments: { state: 'CA' } } },
+    };
+    window.setRpc = (k) => { $('rpcReq').value = JSON.stringify(PRESETS[k], null, 2); };
+
+    $('alertBtn').onclick = async () => {
+      $('alertOut').textContent = 'Querying api.weather.gov...';
+      const r = await (await fetch('/api/alerts?state=' + encodeURIComponent($('state').value))).json();
+      $('alertOut').textContent = r.result?.content?.[0]?.text || JSON.stringify(r, null, 2);
+    };
+
+    $('fcBtn').onclick = async () => {
+      $('fcOut').textContent = 'Querying api.weather.gov...';
+      const r = await (await fetch(`/api/forecast?latitude=${encodeURIComponent($('lat').value)}&longitude=${encodeURIComponent($('lon').value)}`)).json();
+      $('fcOut').textContent = r.result?.content?.[0]?.text || JSON.stringify(r, null, 2);
+    };
+
+    $('rpcBtn').onclick = async () => {
+      try {
+        const payload = JSON.parse($('rpcReq').value);
+        const res = await fetch('/api/mcp', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(payload),
+        });
+        $('rpcOut').textContent = JSON.stringify(await res.json(), null, 2);
+      } catch (e) {
+        $('rpcOut').textContent = 'Error: ' + e.message;
+      }
+    };
+
+    setRpc('tools/list');
+  </script>
+</body>
+</html>

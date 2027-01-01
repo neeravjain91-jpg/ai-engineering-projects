@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LLM Evals & Regression Harness</title>
+  <style>
+    :root { --bg:#0b0f17; --card:#111827; --border:#1f2937; --text:#e5e7eb; --muted:#9ca3af; --green:#22c55e; --red:#ef4444; --amber:#f59e0b; --accent:#38bdf8; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+    .wrap { max-width:1100px; margin:0 auto; padding:28px 20px 60px; }
+    .badge { display:inline-block; font-size:11px; padding:3px 9px; border-radius:999px; background:#064e3b; color:#6ee7b7; margin-bottom:10px; font-weight:600; }
+    h1 { margin:0 0 6px; font-size:28px; }
+    .sub { color:var(--muted); margin:0 0 22px; font-size:14px; }
+    .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin-bottom:16px; }
+    .stat { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:14px 16px; }
+    .stat .k { color:var(--muted); font-size:12px; }
+    .stat .v { font-size:22px; font-weight:700; margin-top:2px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; margin-bottom:16px; }
+    label { display:block; font-size:12px; color:var(--muted); margin-bottom:6px; font-weight:600; }
+    input, textarea { width:100%; background:#070b12; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:9px 11px; font-size:13px; font-family:inherit; }
+    textarea { font-family:ui-monospace,Consolas,monospace; min-height:110px; }
+    button { background:var(--accent); color:#082f49; border:0; border-radius:8px; padding:9px 16px; font-weight:700; cursor:pointer; font-size:13px; }
+    button.sec { background:#1f2937; color:var(--text); margin-right:6px; }
+    button.sec.active { border:1px solid var(--accent); color:var(--accent); }
+    table { width:100%; border-collapse:collapse; margin-top:12px; font-size:13px; }
+    th, td { border:1px solid var(--border); padding:9px; vertical-align:top; text-align:left; }
+    pre { margin:0; white-space:pre-wrap; font-family:ui-monospace,monospace; font-size:12px; }
+    .pass { color:var(--green); font-weight:700; }
+    .fail { color:var(--red); font-weight:700; }
+    .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    @media (max-width:780px) { .grid2 { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <span class="badge">05 · Stdlib Only · Evals, Regression Detector & Cohen's κ</span>
+    <h1>LLM Evaluation Harness</h1>
+    <p class="sub">Deterministic assertions (<code>no_pii</code>, <code>no_prompt_leak</code>, <code>valid_json_keys</code>, <code>contains_all</code>, <code>max_length</code>), baseline vs. candidate regression detection, and judge agreement calculator.</p>
+
+    <div class="stats" id="stats"></div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <div>
+          <button class="sec active" id="fALL" onclick="setFilter('ALL')">All</button>
+          <button class="sec" id="fFAIL" onclick="setFilter('FAIL')">Failures</button>
+          <button class="sec" id="fPASS" onclick="setFilter('PASS')">Passed</button>
+        </div>
+        <button id="evalBtn">Re-run Eval Suite</button>
+      </div>
+      <table>
+        <thead><tr><th>ID</th><th>Category</th><th>Status</th><th>Prompt</th><th>Candidate Output</th><th>Failures</th></tr></thead>
+        <tbody id="traces"></tbody>
+      </table>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <label>Live Assertion Sandbox</label>
+        <textarea id="sandOut">{"fault":"nominal","confidence":0.96}</textarea>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
+          <input id="sandKeys" value="fault, confidence" placeholder="Required JSON keys" />
+          <input id="sandTerms" value="nominal" placeholder="Required terms" />
+        </div>
+        <button id="sandBtn" style="margin-top:10px">Run Deterministic Checks</button>
+        <div id="sandRes" style="margin-top:10px;font-size:13px"></div>
+      </div>
+
+      <div class="card">
+        <label>Cohen's Kappa (Human vs LLM Judge Agreement)</label>
+        <label>Human labels (1/0 comma-separated)</label>
+        <input id="humLbl" />
+        <label style="margin-top:8px">Judge labels (1/0 comma-separated)</label>
+        <input id="jdgLbl" />
+        <button id="kapBtn" style="margin-top:10px">Compute κ</button>
+        <div id="kapRes" style="margin-top:10px;font-size:13px"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    let cases = [];
+    let currentFilter = 'ALL';
+
+    window.setFilter = (f) => {
+      currentFilter = f;
+      ['ALL','FAIL','PASS'].forEach(k => $('f'+k).classList.toggle('active', k===f));
+      document.querySelectorAll('#traces tr').forEach(tr => {
+        tr.style.display = (f==='ALL' || tr.dataset.status===f) ? '' : 'none';
+      });
+    };
+
+    async function runSuite() {
+      const data = await (await fetch('/api/evaluate', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ cases }),
+      })).json();
+      const b = data.baseline_summary, c = data.candidate_summary;
+      $('stats').innerHTML = [
+        ['Baseline Pass Rate', `${b.passed}/${b.total} (${(b.pass_rate*100).toFixed(1)}%)`],
+        ['Candidate Pass Rate', `${c.passed}/${c.total} (${(c.pass_rate*100).toFixed(1)}%)`],
+        ['Regressions Detected', data.regressions.length ? data.regressions.join(', ') : 'None'],
+      ].map(([k, v]) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+      $('traces').innerHTML = data.candidate_traces.map(r => {
+        const st = r.passed ? 'PASS' : 'FAIL';
+        const fail = r.failures.length ? r.failures.map(esc).join('<br>') : '—';
+        return `<tr data-status="${st}"><td>${esc(r.case_id)}</td><td>${esc(r.category)}</td><td class="${r.passed?'pass':'fail'}">${st}</td><td>${esc(r.prompt)}</td><td><pre>${esc(r.output)}</pre></td><td>${fail}</td></tr>`;
+      }).join('');
+      setFilter(currentFilter);
+    }
+
+    async function runSand() {
+      const data = await (await fetch('/api/check', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          output: $('sandOut').value,
+          required_json_keys: $('sandKeys').value,
+          required_terms: $('sandTerms').value,
+          max_chars: 500,
+        }),
+      })).json();
+      $('sandRes').innerHTML = data.results.map(r =>
+        `<div><span class="${r.passed?'pass':'fail'}">${r.passed?'PASS':'FAIL'}</span> · <code>${esc(r.check)}</code> — ${esc(r.reason)}</div>`
+      ).join('');
+    }
+
+    async function runKappa() {
+      const parse = (s) => s.split(',').map(x => x.trim()).filter(Boolean).map(x => x === '1' || x.toLowerCase() === 'true');
+      const res = await fetch('/api/kappa', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ human_labels: parse($('humLbl').value), judge_labels: parse($('jdgLbl').value) }),
+      });
+      const data = await res.json();
+      if (!res.ok) { $('kapRes').textContent = data.detail; return; }
+      $('kapRes').innerHTML = `<strong>κ = ${data.kappa}</strong> (${data.interpretation})<br>Observed p<sub>o</sub>=${data.observed_agreement}, Expected p<sub>e</sub>=${data.expected_agreement}, n=${data.n}`;
+    }
+
+    async function init() {
+      const data = await (await fetch('/api/defaults')).json();
+      cases = data.cases;
+      $('humLbl').value = data.human_labels.map(v => v ? 1 : 0).join(', ');
+      $('jdgLbl').value = data.judge_labels.map(v => v ? 1 : 0).join(', ');
+      await runSuite();
+      await runSand();
+      await runKappa();
+    }
+
+    $('evalBtn').onclick = runSuite;
+    $('sandBtn').onclick = runSand;
+    $('kapBtn').onclick = runKappa;
+    init();
+  </script>
+</body>
+</html>

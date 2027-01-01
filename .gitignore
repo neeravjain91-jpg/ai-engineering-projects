@@ -4,5 +4,7 @@ __pycache__/
 .venv/
 *.pt
 *.html
+!**/public/*.html
 outputs/
 results.json
+.vercel/

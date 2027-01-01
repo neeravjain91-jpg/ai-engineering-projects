@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MiniGPT vs Bigram Playground</title>
+  <style>
+    :root { --bg:#0b0f17; --card:#111827; --border:#1f2937; --text:#e5e7eb; --muted:#9ca3af; --accent:#38bdf8; --green:#34d399; --amber:#fbbf24; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+    .wrap { max-width:1040px; margin:0 auto; padding:28px 20px 60px; }
+    h1 { margin:0 0 6px; font-size:28px; letter-spacing:-0.02em; }
+    .sub { color:var(--muted); margin:0 0 24px; font-size:14px; }
+    .badge { display:inline-block; font-size:11px; padding:3px 9px; border-radius:999px; background:#0c4a6e; color:#7dd3fc; margin-bottom:10px; font-weight:600; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin-bottom:20px; }
+    .stat { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:14px 16px; }
+    .stat .k { color:var(--muted); font-size:12px; }
+    .stat .v { font-size:22px; font-weight:700; margin-top:2px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; margin-bottom:18px; }
+    label { display:block; font-size:12px; color:var(--muted); margin-bottom:6px; font-weight:600; }
+    input[type="text"], input[type="number"], select { width:100%; background:#0b1220; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:10px 12px; font-size:14px; }
+    .row { display:grid; grid-template-columns:2fr 1fr 1fr 1fr; gap:12px; align-items:end; }
+    @media (max-width:720px) { .row { grid-template-columns:1fr 1fr; } }
+    button { background:var(--accent); color:#04101c; border:0; border-radius:8px; padding:10px 18px; font-weight:700; font-size:14px; cursor:pointer; }
+    button:disabled { opacity:.6; cursor:wait; }
+    .outputs { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:16px; }
+    @media (max-width:760px) { .outputs { grid-template-columns:1fr; } }
+    pre { margin:8px 0 0; background:#070b12; border:1px solid var(--border); border-radius:10px; padding:12px; white-space:pre-wrap; word-break:break-word; font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:13px; min-height:90px; }
+    .bars { display:flex; flex-direction:column; gap:6px; margin-top:10px; }
+    .bar-row { display:grid; grid-template-columns:56px 1fr 56px; gap:8px; align-items:center; font-size:12px; font-family:ui-monospace,monospace; }
+    .bar-bg { background:#1e293b; border-radius:4px; height:8px; overflow:hidden; }
+    .bar-fill { background:var(--accent); height:100%; }
+    .bar-fill.bi { background:var(--amber); }
+    .pill { font-size:11px; color:var(--muted); }
+    .err { color:#f87171; font-size:13px; margin-top:8px; }
+    svg { width:100%; height:180px; display:block; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <span class="badge">01 · PyTorch → Pure-Python Serverless Inference</span>
+    <h1>MiniGPT vs. Bigram Baseline</h1>
+    <p class="sub">Character-level decoder-only Transformer (2 layers, 4 heads, d_model=64) trained with <code>gpt.py</code> and executed in pure Python with causal KV caching on Vercel.</p>
+
+    <div class="grid" id="stats"></div>
+
+    <div class="card">
+      <div class="row">
+        <div>
+          <label for="prompt">Prompt</label>
+          <input id="prompt" type="text" value="Measure " maxlength="200" />
+        </div>
+        <div>
+          <label for="tokens">Tokens (<span id="tokVal">64</span>)</label>
+          <input id="tokens" type="range" min="16" max="140" value="64" style="width:100%" />
+        </div>
+        <div>
+          <label for="temp">Temp (<span id="tempVal">0.8</span>)</label>
+          <input id="temp" type="range" min="0.1" max="1.6" step="0.1" value="0.8" style="width:100%" />
+        </div>
+        <div>
+          <button id="runBtn" style="width:100%">Generate</button>
+        </div>
+      </div>
+      <div style="display:flex;gap:12px;margin-top:10px;align-items:center;flex-wrap:wrap">
+        <span class="pill">Seed (optional):</span>
+        <input id="seed" type="number" placeholder="random" style="width:110px;padding:6px 8px;font-size:12px" />
+        <span class="pill" id="latency"></span>
+      </div>
+      <div id="error" class="err"></div>
+
+      <div class="outputs">
+        <div>
+          <label>MiniGPT (Causal Self-Attention Transformer)</label>
+          <pre id="gptOut">Click Generate to sample...</pre>
+          <div id="gptTop" class="bars"></div>
+        </div>
+        <div>
+          <label>Bigram Baseline (1-token lookup table)</label>
+          <pre id="biOut">Click Generate to sample...</pre>
+          <div id="biTop" class="bars"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <label>Training & Validation Loss Curve (recorded during <code>export_weights.py</code>)</label>
+      <svg id="chart" viewBox="0 0 640 180"></svg>
+      <div class="pill" style="margin-top:6px">
+        <span style="color:var(--accent)">■</span> MiniGPT Val &nbsp;&nbsp;
+        <span style="color:var(--green)">■</span> MiniGPT Train &nbsp;&nbsp;
+        <span style="color:var(--amber)">---</span> Bigram Val Baseline
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    $('tokens').oninput = (e) => $('tokVal').textContent = e.target.value;
+    $('temp').oninput = (e) => $('tempVal').textContent = e.target.value;
+
+    function fmtTok(t) {
+      if (t === ' ') return '␠';
+      if (t === '\n') return '↵';
+      return t;
+    }
+
+    function renderBars(el, items, cls) {
+      el.innerHTML = '<div class="pill">Next-char probabilities (step 1)</div>' + items.map(it =>
+        `<div class="bar-row"><span>${fmtTok(it.token)}</span><div class="bar-bg"><div class="bar-fill ${cls}" style="width:${(it.prob*100).toFixed(1)}%"></div></div><span>${(it.prob*100).toFixed(1)}%</span></div>`
+      ).join('');
+    }
+
+    function drawChart(history, biVal) {
+      const svg = $('chart');
+      const gpt = history.gpt;
+      const maxStep = gpt[gpt.length - 1].step || 1;
+      const maxLoss = Math.max(biVal, ...gpt.map(d => Math.max(d.train, d.val))) * 1.05;
+      const padL = 42, padR = 14, padT = 14, padB = 26, W = 640, H = 180;
+      const sx = (s) => padL + (s / maxStep) * (W - padL - padR);
+      const sy = (l) => H - padB - (l / maxLoss) * (H - padT - padB);
+      const line = (key) => gpt.map((d, i) => `${i?'L':'M'}${sx(d.step).toFixed(1)},${sy(d[key]).toFixed(1)}`).join(' ');
+      const by = sy(biVal).toFixed(1);
+      svg.innerHTML = `
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H-padB}" stroke="#334155"/>
+        <line x1="${padL}" y1="${H-padB}" x2="${W-padR}" y2="${H-padB}" stroke="#334155"/>
+        <line x1="${padL}" y1="${by}" x2="${W-padR}" y2="${by}" stroke="#fbbf24" stroke-dasharray="5,5" stroke-width="1.5"/>
+        <path d="${line('train')}" fill="none" stroke="#34d399" stroke-width="2"/>
+        <path d="${line('val')}" fill="none" stroke="#38bdf8" stroke-width="2.5"/>
+        <text x="6" y="${padT+8}" fill="#9ca3af" font-size="11">${maxLoss.toFixed(1)}</text>
+        <text x="6" y="${H-padB}" fill="#9ca3af" font-size="11">0.0</text>
+        <text x="${padL}" y="${H-8}" fill="#9ca3af" font-size="11">Step 0</text>
+        <text x="${W-padR-46}" y="${H-8}" fill="#9ca3af" font-size="11">Step ${maxStep}</text>
+      `;
+    }
+
+    async function loadInfo() {
+      const res = await fetch('/api/info');
+      const data = await res.json();
+      const s = data.stats;
+      $('stats').innerHTML = [
+        ['MiniGPT Params', s.params.toLocaleString()],
+        ['MiniGPT Val Loss', s.gpt_val_loss.toFixed(4)],
+        ['Bigram Val Loss', s.bigram_val_loss.toFixed(4)],
+        ['Loss Reduction', (((s.bigram_val_loss - s.gpt_val_loss) / s.bigram_val_loss) * 100).toFixed(1) + '%'],
+      ].map(([k, v]) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+      drawChart(data.history, s.bigram_val_loss);
+    }
+
+    async function runGenerate() {
+      $('runBtn').disabled = true;
+      $('error').textContent = '';
+      try {
+        const seedVal = $('seed').value.trim();
+        const res = await fetch('/api/generate', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            prompt: $('prompt').value,
+            max_new_tokens: Number($('tokens').value),
+            temperature: Number($('temp').value),
+            model_type: 'both',
+            seed: seedVal === '' ? null : Number(seedVal),
+          }),
+        });
+        if (!res.ok) throw new Error((await res.json()).detail || 'Generation failed');
+        const data = await res.json();
+        $('gptOut').textContent = data.results.gpt.full_text;
+        $('biOut').textContent = data.results.bigram.full_text;
+        renderBars($('gptTop'), data.results.gpt.top_first_tokens, '');
+        renderBars($('biTop'), data.results.bigram.top_first_tokens, 'bi');
+        $('latency').textContent = `Computed in ${data.elapsed_ms} ms`;
+      } catch (err) {
+        $('error').textContent = err.message;
+      } finally {
+        $('runBtn').disabled = false;
+      }
+    }
+
+    $('runBtn').onclick = runGenerate;
+    loadInfo();
+  </script>
+</body>
+</html>

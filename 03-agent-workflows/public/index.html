@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Agent Workflows Playground</title>
+  <style>
+    :root { --bg:#0b0f17; --card:#111827; --border:#1f2937; --text:#e5e7eb; --muted:#9ca3af; --accent:#a78bfa; --green:#34d399; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+    .wrap { max-width:1040px; margin:0 auto; padding:28px 20px 60px; }
+    .badge { display:inline-block; font-size:11px; padding:3px 9px; border-radius:999px; background:#3b0764; color:#d8b4fe; margin-bottom:10px; font-weight:600; }
+    h1 { margin:0 0 6px; font-size:28px; }
+    .sub { color:var(--muted); margin:0 0 22px; font-size:14px; }
+    .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; margin-bottom:18px; }
+    .pcard { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px 14px; cursor:pointer; text-align:left; color:var(--text); }
+    .pcard.active { border-color:var(--accent); background:#17132a; }
+    .pcard h3 { margin:0 0 4px; font-size:14px; }
+    .pcard p { margin:0; font-size:12px; color:var(--muted); }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; margin-bottom:16px; }
+    label { display:block; font-size:12px; color:var(--muted); margin-bottom:6px; font-weight:600; }
+    input[type="text"], input[type="number"] { width:100%; background:#070b12; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:10px 12px; font-size:14px; }
+    button.run { background:var(--accent); color:#1e1b4b; border:0; border-radius:8px; padding:10px 18px; font-weight:700; cursor:pointer; font-size:14px; }
+    pre { margin:8px 0 0; background:#070b12; border:1px solid var(--border); border-radius:10px; padding:12px; white-space:pre-wrap; font-family:ui-monospace,Consolas,monospace; font-size:12.5px; }
+    .step { background:#070b12; border:1px solid var(--border); border-left:3px solid var(--accent); border-radius:8px; padding:10px 12px; margin-top:8px; font-size:12.5px; font-family:ui-monospace,monospace; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <span class="badge">03 · Anthropic-Style Composable Patterns</span>
+    <h1>Agent Workflows Playground</h1>
+    <p class="sub">Interactive runner executing all 6 real Python workflow functions from <code>workflows.py</code> with zero API keys and structured step traces.</p>
+
+    <div class="cards" id="patterns"></div>
+
+    <div class="card">
+      <label for="input">Task Input</label>
+      <input id="input" type="text" />
+      <div style="display:flex;gap:14px;align-items:center;margin-top:12px;flex-wrap:wrap">
+        <label style="margin:0;display:flex;align-items:center;gap:6px;color:var(--text)"><input id="failGate" type="checkbox" /> Simulate gate failure (<code>prompt_chain</code>)</label>
+        <label style="margin:0;display:flex;align-items:center;gap:6px">Max steps: <input id="maxSteps" type="number" min="1" max="8" value="5" style="width:68px;padding:6px 8px" /></label>
+        <button id="runBtn" class="run">Run Workflow</button>
+        <span id="meta" style="color:var(--muted);font-size:12px"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <label>Final Output</label>
+      <pre id="output">Select a pattern and click Run Workflow...</pre>
+      <label style="margin-top:16px">Execution Trace</label>
+      <div id="trace"></div>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    let patterns = [];
+    let selected = null;
+
+    function renderPatterns() {
+      $('patterns').innerHTML = patterns.map(p =>
+        `<button class="pcard ${selected===p.id?'active':''}" onclick="selectPattern('${p.id}')"><h3>${p.name}</h3><p>${p.description}</p></button>`
+      ).join('');
+    }
+
+    window.selectPattern = (id) => {
+      selected = id;
+      const p = patterns.find(x => x.id === id);
+      if (p) $('input').value = p.default_input;
+      renderPatterns();
+    };
+
+    async function run() {
+      const res = await fetch('/api/run', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          pattern: selected,
+          input_text: $('input').value,
+          max_iterations: 3,
+          max_steps: Number($('maxSteps').value),
+          fail_gate: $('failGate').checked,
+        }),
+      });
+      const data = await res.json();
+      $('output').textContent = data.result;
+      $('meta').textContent = `${data.elapsed_ms} ms · ${JSON.stringify(data.meta)}`;
+      $('trace').innerHTML = data.trace.map(t => `<div class="step">${esc(JSON.stringify(t, null, 2))}</div>`).join('');
+    }
+
+    async function init() {
+      const data = await (await fetch('/api/patterns')).json();
+      patterns = data.patterns;
+      selectPattern(patterns[0].id);
+      await run();
+    }
+
+    $('runBtn').onclick = run;
+    init();
+  </script>
+</body>
+</html>
